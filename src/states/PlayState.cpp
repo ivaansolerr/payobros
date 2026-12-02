@@ -4,6 +4,7 @@
 #include "core/StateMachine.hpp"
 #include "core/GameProgress.hpp"
 #include <algorithm>
+#include <cmath>
 
 #define screenWidth GetScreenWidth()
 #define screenHeight GetScreenHeight()
@@ -36,6 +37,7 @@ PlayState::~PlayState()
   if (background.id != 0) {
     UnloadTexture(background);
   }
+  unloadUtensils();
   for (WeaponVisualEntry& entry : weaponVisuals) {
     if (entry.visual.texture.id != 0) {
       UnloadTexture(entry.visual.texture);
@@ -51,6 +53,72 @@ WeaponVisualConfig* PlayState::getWeaponVisual(WeaponType type)
     }
   }
   return nullptr;
+}
+
+void PlayState::loadUtensils()
+{
+  // El id de la cuerda elige el utensilio: 1 espátula, 2 cucharón, 3 espumadera, 4 cortapizzas
+  static const char* names[UTENSIL_COUNT] = {
+      "espatula", "cucharon", "espumadera", "cortapizzas"};
+  for (int i = 0; i < UTENSIL_COUNT; i++) {
+    UtensilSprite& u = utensils[i];
+    if (u.hook.id != 0) continue;  // ya cargado
+    u.hook = LoadTexture(TextFormat("src/assets/utensils/%s_hook.png", names[i]));
+    u.handle = LoadTexture(TextFormat("src/assets/utensils/%s_handle.png", names[i]));
+    u.head = LoadTexture(TextFormat("src/assets/utensils/%s_head.png", names[i]));
+  }
+}
+
+void PlayState::unloadUtensils()
+{
+  for (UtensilSprite& u : utensils) {
+    if (u.hook.id != 0) UnloadTexture(u.hook);
+    if (u.handle.id != 0) UnloadTexture(u.handle);
+    if (u.head.id != 0) UnloadTexture(u.head);
+    u = {};
+  }
+}
+
+void PlayState::drawRope(const Rope& rope) const
+{
+  const int index = ((rope.id - 1) % UTENSIL_COUNT + UTENSIL_COUNT) % UTENSIL_COUNT;
+  const UtensilSprite& u = utensils[index];
+  if (u.hook.id == 0 || u.handle.id == 0 || u.head.id == 0) {
+    // Sin texturas: la cuerda de siempre
+    DrawLineEx(rope.topPoint, rope.bottomPoint, 5.0f, BROWN);
+    DrawCircleV(rope.topPoint, 4.0f, DARKBROWN);
+    DrawCircleV(rope.bottomPoint, 4.0f, DARKBROWN);
+    return;
+  }
+
+  // Las tres piezas comparten ancho y están centradas en el eje del mango
+  const float x = rope.topPoint.x;
+  const float top = rope.topPoint.y;
+  const float bottom = rope.bottomPoint.y;
+  const float headY = std::max(top, bottom - u.head.height);
+
+  // Mango: se repite la tira desde debajo del gancho hasta la cabeza
+  float y = top + u.hook.height;
+  while (y < headY) {
+    const float h = std::min(static_cast<float>(u.handle.height), headY - y);
+    DrawTextureRec(u.handle, {0.0f, 0.0f, static_cast<float>(u.handle.width), h},
+                   {x - u.handle.width / 2.0f, y}, WHITE);
+    y += h;
+  }
+  DrawTextureV(u.head, {x - u.head.width / 2.0f, headY}, WHITE);
+
+  // Barra de la pared de la que cuelga el gancho (con dos soportes)
+  const float barHalf = 26.0f;
+  const float barY = top + 2.0f;
+  DrawRectangleRounded({x - barHalf, barY - 3.0f, barHalf * 2.0f, 6.0f}, 1.0f, 4,
+                       Color{170, 174, 180, 255});
+  DrawRectangle(static_cast<int>(x - barHalf + 2), static_cast<int>(barY - 2),
+                static_cast<int>(barHalf * 2 - 4), 2, Color{225, 228, 232, 255});
+  DrawRectangleRounded({x - barHalf - 3.0f, barY - 6.0f, 6.0f, 12.0f}, 0.5f, 4,
+                       Color{110, 114, 120, 255});
+  DrawRectangleRounded({x + barHalf - 3.0f, barY - 6.0f, 6.0f, 12.0f}, 0.5f, 4,
+                       Color{110, 114, 120, 255});
+  DrawTextureV(u.hook, {x - u.hook.width / 2.0f, top}, WHITE);
 }
 
 const WeaponVisualConfig* PlayState::getWeaponVisual(WeaponType type) const
@@ -80,8 +148,14 @@ void PlayState::init() {
   level.load(tmxPath, currentLevel);
   level.createPhysicsBodies(physicsWorld);
   if (background.id == 0) {
-    background = LoadTexture("src/assets/backgrounds/bg_kitchen.png");
+    // Nivel 1 = mundo 1 (pared de cocina); el resto aún usa el fondo antiguo
+    background = LoadTexture(currentLevel == 1
+                                 ? "src/assets/backgrounds/bg_mundo1.png"
+                                 : "src/assets/backgrounds/bg_kitchen.png");
   }
+  // La pared del mundo 1 es el propio nivel: se mueve igual que las tiles
+  backgroundParallax = currentLevel == 1 ? 1.0f : 0.3f;
+  loadUtensils();
   for (WeaponVisualEntry& entry : weaponVisuals) {
     if (entry.visual.texture.id == 0) {
       entry.visual.texture = LoadTexture(entry.visual.texturePath);
@@ -116,8 +190,13 @@ void PlayState::init() {
     ropes.push_back(Rope(3, {1920.0f, 160.0f}, {1920.0f, 440.0f}));
     ropes.push_back(Rope(4, {2224.0f, 180.0f}, {2224.0f, 440.0f}));
   } else {
-    ropes.push_back(Rope(1, {220.0f, 220.0f}, {220.0f, 440.0f}));
-    ropes.push_back(Rope(2, {560.0f, 180.0f}, {560.0f, 440.0f}));
+    // Mundo 1: utensilios colgados de barras de la pared (ver world1_map.py).
+    // Sobre las encimeras el extremo inferior queda en y <= 230 para no
+    // engancharse al pasar andando (el centro del jugador va por y = 256).
+    ropes.push_back(Rope(1, {1104.0f, 96.0f}, {1104.0f, 260.0f}));  // hueco 32-36
+    ropes.push_back(Rope(2, {1296.0f, 96.0f}, {1296.0f, 230.0f}));  // sube a la tabla
+    ropes.push_back(Rope(3, {2000.0f, 64.0f}, {2000.0f, 230.0f}));  // sube a la nevera
+    ropes.push_back(Rope(4, {2832.0f, 64.0f}, {2832.0f, 230.0f}));  // tabla alta
   }
 
   enemies.clear();
@@ -479,26 +558,25 @@ void PlayState::render() {
 
   BeginMode2D(camera);
 
-  // Fondo con parallax: recorre el fondo de borde a borde a lo largo del nivel
+  // Fondo con parallax: se repite en horizontal y se mueve a una fracción
+  // (backgroundParallax) de la velocidad de la cámara. Con 1 va pegado al nivel.
   if (background.id != 0) {
     const float viewW = GetScreenWidth() / camera.zoom;  // ancho visible en mundo
     const float camLeft = camera.target.x - camera.offset.x / camera.zoom;
-    const float mapW = level.getWidth();
     const float bgW = static_cast<float>(background.width);
-    const float range = mapW - viewW;
-    const float t = range > 0.0f ? camLeft / range : 0.0f;
-    const float bgX = camLeft - t * (bgW - viewW);
-    DrawTexture(background, static_cast<int>(bgX), 0, WHITE);
+    const float origin = camLeft * (1.0f - backgroundParallax);  // x de una copia
+    float bgX = origin + std::floor((camLeft - origin) / bgW) * bgW;
+    for (; bgX < camLeft + viewW; bgX += bgW) {
+      DrawTexture(background, static_cast<int>(bgX), 0, WHITE);
+    }
   }
 
   // Nivel (plataformas)
   level.render();
 
-  // Cuerdas
+  // Cuerdas (utensilios colgados)
   for (const auto &rope : ropes) {
-    DrawLineEx(rope.topPoint, rope.bottomPoint, 5.0f, BROWN);
-    DrawCircleV(rope.topPoint, 4.0f, DARKBROWN);
-    DrawCircleV(rope.bottomPoint, 4.0f, DARKBROWN);
+    drawRope(rope);
   }
 
   // Entidades

@@ -193,11 +193,22 @@ bool Level::load(const string& tmxPath, int levelNumber)
 
     TraceLog(LOG_INFO, "LEVEL: %d plataformas creadas", static_cast<int>(platforms.size()));
 
-    const float groundY = 14.0f * tileHeight;
-
     const float playerWidth = static_cast<float>(tileWidth);
     const float playerHeight = static_cast<float>(tileHeight * 2);
-    playerSpawn = {30.0f, groundY - playerHeight, playerWidth, playerHeight};
+    const float spawnX = 30.0f;
+
+    // El jugador aparece sobre la plataforma más alta bajo x = spawnX
+    // (si no hay ninguna, a la altura de siempre: fila 14)
+    float groundY = 14.0f * tileHeight;
+    bool foundGround = false;
+    for (const Rectangle& p : platforms) {
+        if (p.x < spawnX + playerWidth && p.x + p.width > spawnX &&
+            (!foundGround || p.y < groundY)) {
+            groundY = p.y;
+            foundGround = true;
+        }
+    }
+    playerSpawn = {spawnX, groundY - playerHeight, playerWidth, playerHeight};
 
     enemySpawns.clear();
 
@@ -213,8 +224,10 @@ bool Level::load(const string& tmxPath, int levelNumber)
         enemySpawns.push_back({2650.0f, 440.0f, 40.0f, 40.0f, EnemyType::Melee});
         enemySpawns.push_back({2900.0f, 440.0f, 40.0f, 40.0f, EnemyType::Shooter});
     } else {
-        enemySpawns.push_back({1000.0f, 440.0f, 40.0f, 40.0f, EnemyType::Melee});
-        enemySpawns.push_back({2800.0f, 440.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        // Mundo 1: encimeras con la parte de arriba en y = 288
+        enemySpawns.push_back({800.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({2900.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({3900.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
     }
 
     return true;
