@@ -53,6 +53,19 @@ private:
     WeaponConfig bouncingWeaponConfig = {};
     Level level;
     Texture2D background = {};          // fondo con parallax
+    float backgroundParallax = 0.3f;    // 0 = fijo en pantalla, 1 = pegado al nivel
+
+    // Cuerdas dibujadas como utensilios colgados: gancho + mango repetido + cabeza
+    struct UtensilSprite {
+        Texture2D hook = {};
+        Texture2D handle = {};
+        Texture2D head = {};
+    };
+    static constexpr int UTENSIL_COUNT = 4;
+    UtensilSprite utensils[UTENSIL_COUNT];
+    void loadUtensils();
+    void unloadUtensils();
+    void drawRope(const Rope& rope) const;
     // Añadir aquí el arte y las proporciones; Player se ocupa del renderizado.
     std::vector<WeaponVisualEntry> weaponVisuals = {
         {WeaponType::Bouncing,
