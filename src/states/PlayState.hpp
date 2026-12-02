@@ -55,6 +55,14 @@ private:
     Texture2D background = {};          // fondo con parallax
     // Añadir aquí el arte y las proporciones; Player se ocupa del renderizado.
     std::vector<WeaponVisualEntry> weaponVisuals = {
+        {WeaponType::Straight,
+         WeaponVisualConfig{
+             "src/assets/weapons/straight_revolver.png",
+             0.38f,
+             {0.18f, 0.70f},
+             {0.75f, 0.14f},
+             {0.97f, 0.10f}
+         }},
         {WeaponType::Bouncing,
          WeaponVisualConfig{"src/assets/weapons/bouncing_launcher.png", 0.45f}}
     };
