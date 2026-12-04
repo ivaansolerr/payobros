@@ -372,8 +372,12 @@ void PlayState::update(float deltaTime) {
 
       if (collectedByP1 || collectedByP2) {
         box.active = false;
-        weapon1.refillAmmo();
-        weapon2.refillAmmo();
+        // Cada tarro recarga su arma: olivas -> weapon1, guisantes -> weapon2
+        if (box.type == AmmoType::Peas) {
+          weapon2.refillAmmo();
+        } else {
+          weapon1.refillAmmo();
+        }
       }
     }
 

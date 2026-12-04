@@ -6,7 +6,9 @@
 using namespace std;
 
 const int SOLID_GID = 1;
-const int AMMO_BOX_GID = 4;
+const int AMMO_BOX_GID = 4;   // tarro de olivas (en Cocina.tsx, la caja de siempre)
+const int PEA_AMMO_GID = 3;   // tarro de guisantes (solo en Mundo1.tsx; en Cocina.tsx
+                              // el gid 3 es sólido y se queda como plataforma)
 
 static string getAttr(const string& xml, const string& name, size_t tagStart)
 {
@@ -180,11 +182,12 @@ bool Level::load(const string& tmxPath, int levelNumber)
             });
         }
         // Si es caja de munición
-        else if (gid == AMMO_BOX_GID) {
+        else if (gid == AMMO_BOX_GID || gid == PEA_AMMO_GID) {
             ammoBoxes.push_back({
                 { posX, posY, static_cast<float>(tileWidth), static_cast<float>(tileHeight) },
                 gid,
-                true
+                true,
+                gid == PEA_AMMO_GID ? AmmoType::Peas : AmmoType::Olives
             });
             // Ocultamos de tiles[] para que el render normal de terreno no lo pinte doble
             tiles[i] = 0; 

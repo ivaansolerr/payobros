@@ -21,11 +21,18 @@ struct SpawnPoint {
     EnemyType type = EnemyType::Shooter;   // solo lo usan los spawns de enemigos
 };
 
+// Qué arma recarga cada caja de munición
+enum class AmmoType {
+    Olives,  // lanza-olivas (WeaponType::Straight)
+    Peas     // lanza-guisantes (WeaponType::Bouncing)
+};
+
 // Estructura para la caja de munición
 struct AmmoBox {
     Rectangle bounds;
     int gid;         // Para saber qué tile dibujar
     bool active = true;
+    AmmoType type = AmmoType::Olives;
 };
 
 class Level {
