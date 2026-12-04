@@ -11,6 +11,16 @@ constexpr const char* ANIMATION_POSES[] = {
     "idle", "walk1", "walk2", "jump", "fall"
 };
 
+// Los sprites se dibujan algo ampliados: con filtro bilineal no salen dientes de sierra
+Texture2D loadCharacterTexture(const std::string& path)
+{
+    Texture2D texture = LoadTexture(path.c_str());
+    if (texture.id != 0) {
+        SetTextureFilter(texture, TEXTURE_FILTER_BILINEAR);
+    }
+    return texture;
+}
+
 // Distancia euclídea mínima entre un punto y un segmento de línea
 float pointToSegmentDistance(Vector2 p, Vector2 a, Vector2 b) {
     float dx = b.x - a.x;
@@ -56,7 +66,7 @@ bool Player::loadOptionalPair(const char* pose, Texture2D (&out)[2])
         const std::string path = std::string("src/assets/characters/") + skin.folder +
                                  "/" + skin.prefix + "_" + pose + std::to_string(i + 1) + ".png";
         if (!FileExists(path.c_str())) return false;   // la skin no tiene esta animación
-        out[i] = LoadTexture(path.c_str());
+        out[i] = loadCharacterTexture(path);
         if (out[i].id == 0) return false;
     }
     return true;
@@ -71,7 +81,7 @@ void Player::loadAnimationTextures()
         const std::string path =
             std::string("src/assets/characters/") + skin.folder + "/" +
             skin.prefix + "_" + ANIMATION_POSES[i] + ".png";
-        animationTextures[i] = LoadTexture(path.c_str());
+        animationTextures[i] = loadCharacterTexture(path);
         if (animationTextures[i].id == 0) {
             TraceLog(LOG_ERROR, "PLAYER: no se pudo cargar el sprite %s",
                      path.c_str());
@@ -88,7 +98,7 @@ void Player::loadAnimationTextures()
             hasRunCycle = false;
             break;
         }
-        runTextures[i] = LoadTexture(path.c_str());
+        runTextures[i] = loadCharacterTexture(path);
         if (runTextures[i].id == 0) {
             hasRunCycle = false;
             break;

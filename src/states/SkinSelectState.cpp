@@ -21,13 +21,21 @@ void SkinSelectState::init()
             selectedIndex = i;
         }
 
-        const std::string path =
+        // Retrato en alta resolución; si la skin no lo tiene, el sprite idle
+        const std::string folder =
             std::string("src/assets/characters/") + skin.folder + "/" +
-            skin.prefix + "_idle.png";
+            skin.prefix;
+        std::string path = folder + "_portrait.png";
+        if (!FileExists(path.c_str())) {
+            path = folder + "_idle.png";
+        }
         previews[i] = LoadTexture(path.c_str());
         if (previews[i].id == 0) {
             TraceLog(LOG_ERROR, "SKINS: no se pudo cargar la vista previa %s",
                      path.c_str());
+        } else {
+            // Bilineal: el retrato se reduce y el idle se amplía sin dientes de sierra
+            SetTextureFilter(previews[i], TEXTURE_FILTER_BILINEAR);
         }
     }
     updateLayout();
@@ -39,21 +47,11 @@ void SkinSelectState::updateLayout()
     const float screenHeight = static_cast<float>(GetScreenHeight());
     constexpr float gap = 12.0f;
     const float cardWidth = std::max(
-        60.0f, std::min(150.0f, (screenWidth - 60.0f - gap * 4.0f) /
+        60.0f, std::min(210.0f, (screenWidth - 60.0f - gap * 4.0f) /
                                    static_cast<float>(CHARACTER_SKIN_COUNT)));
     const float totalWidth =
         cardWidth * static_cast<float>(CHARACTER_SKIN_COUNT) + gap * 4.0f;
     const float startX = (screenWidth - totalWidth) / 2.0f;
-    const float cardY = screenHeight * 0.38f;
-
-    for (std::size_t i = 0; i < CHARACTER_SKIN_COUNT; ++i) {
-        skinCards[i] = {
-            startX + static_cast<float>(i) * (cardWidth + gap),
-            cardY,
-            cardWidth,
-            232.0f
-        };
-    }
 
     backButton = {
         (screenWidth - 240.0f) / 2.0f,
@@ -61,6 +59,21 @@ void SkinSelectState::updateLayout()
         240.0f,
         46.0f
     };
+
+    // Las tarjetas empiezan bajo el texto de instrucciones (y = 150) y crecen
+    // hasta el botón de volver, para que el retrato se vea lo más grande posible.
+    const float cardY = 185.0f;
+    const float cardHeight =
+        std::max(232.0f, std::min(400.0f, backButton.y - 12.0f - cardY));
+
+    for (std::size_t i = 0; i < CHARACTER_SKIN_COUNT; ++i) {
+        skinCards[i] = {
+            startX + static_cast<float>(i) * (cardWidth + gap),
+            cardY,
+            cardWidth,
+            cardHeight
+        };
+    }
 }
 
 void SkinSelectState::selectSkin(std::size_t index)
@@ -151,7 +164,8 @@ void SkinSelectState::render()
         const Texture2D& preview = previews[i];
         if (preview.id != 0) {
             const float maxPreviewWidth = card.width - 24.0f;
-            const float maxPreviewHeight = 142.0f;
+            // Debajo del retrato quedan el nombre y "SELECCIONADA"
+            const float maxPreviewHeight = card.height - 90.0f;
             const float scale = std::min(
                 maxPreviewWidth / static_cast<float>(preview.width),
                 maxPreviewHeight / static_cast<float>(preview.height));
@@ -174,7 +188,7 @@ void SkinSelectState::render()
         DrawText(name,
                  static_cast<int>(card.x +
                      (card.width - MeasureText(name, nameSize)) / 2.0f),
-                 static_cast<int>(card.y + 172.0f), nameSize, BLACK);
+                 static_cast<int>(card.y + card.height - 60.0f), nameSize, BLACK);
 
         if (selected) {
             const char* selectedText = "SELECCIONADA";
@@ -183,7 +197,7 @@ void SkinSelectState::render()
                      static_cast<int>(card.x +
                          (card.width - MeasureText(selectedText, selectedSize)) /
                              2.0f),
-                     static_cast<int>(card.y + 199.0f), selectedSize, DARKBLUE);
+                     static_cast<int>(card.y + card.height - 33.0f), selectedSize, DARKBLUE);
         }
     }
 

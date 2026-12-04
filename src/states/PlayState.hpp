@@ -51,6 +51,8 @@ private:
     Weapon* selectedWeapon = &weapon1;
     WeaponConfig straightWeaponConfig = {};
     WeaponConfig bouncingWeaponConfig = {};
+    Texture2D oliveBulletTexture = {};  // bala del lanza-olivas
+    Texture2D peaBulletTexture = {};    // bala del lanza-guisantes
     Level level;
     Texture2D background = {};          // fondo con parallax
     float backgroundParallax = 0.3f;    // 0 = fijo en pantalla, 1 = pegado al nivel

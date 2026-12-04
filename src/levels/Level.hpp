@@ -79,6 +79,9 @@ private:
     int tilesetColumns = 1;              // columnas de tiles en la imagen
     vector<int> tiles;              // un GID por casilla (0 = vacía)
     Texture2D tileset = {};
+    // Sprites de las cajas de munición (2x2 tiles). Si no cargan, se usa el tile.
+    Texture2D crateOlives = {};
+    Texture2D cratePeas = {};
 
     SpawnPoint playerSpawn = {};
     vector<SpawnPoint> enemySpawns;

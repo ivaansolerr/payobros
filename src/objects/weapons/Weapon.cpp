@@ -46,7 +46,9 @@ void Weapon::update(float deltaTime, const Level& level, Rectangle cameraView) {
 
     Rectangle pBounds = projectile->getBounds();
 
-    if (level.checkCollision(pBounds)) {
+    // Las balas que rebotan chocan con el nivel mediante Box2D; si se
+    // comprobara aquí, el pequeño solape del contacto las destruiría.
+    if (!projectile->isBouncing() && level.checkCollision(pBounds)) {
       projectile->deactivate();
       continue;
     }

@@ -17,6 +17,9 @@ public:
   void render() const;
 
   bool isActive() const { return active; }
+  bool isBouncing() const {
+    return config.behavior == ProjectileBehavior::Bouncing;
+  }
   void deactivate();
 
   Vector2 getPosition() const { return position; }

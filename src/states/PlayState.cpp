@@ -43,6 +43,12 @@ PlayState::~PlayState()
       UnloadTexture(entry.visual.texture);
     }
   }
+  for (Texture2D* bullet : {&oliveBulletTexture, &peaBulletTexture}) {
+    if (bullet->id != 0) {
+      UnloadTexture(*bullet);
+      *bullet = {};
+    }
+  }
 }
 
 WeaponVisualConfig* PlayState::getWeaponVisual(WeaponType type)
@@ -166,6 +172,21 @@ void PlayState::init() {
     }
   }
 
+  // Sprites de las balas: se cargan una vez y las configs guardan un puntero
+  const struct { Texture2D* texture; const char* path; } bulletSprites[] = {
+      {&oliveBulletTexture, "src/assets/weapons/olive_bullet.png"},
+      {&peaBulletTexture, "src/assets/weapons/pea_bullet.png"}};
+  for (const auto& bullet : bulletSprites) {
+    if (bullet.texture->id == 0) {
+      *bullet.texture = LoadTexture(bullet.path);
+      if (bullet.texture->id == 0) {
+        TraceLog(LOG_ERROR, "WEAPON: no se pudo cargar %s", bullet.path);
+      } else {
+        SetTextureFilter(*bullet.texture, TEXTURE_FILTER_BILINEAR);
+      }
+    }
+  }
+
   SpawnPoint ps = level.getPlayerSpawn();
 
   // player 1 rojo
@@ -208,6 +229,8 @@ void PlayState::init() {
 
   straightWeaponConfig = {};
   straightWeaponConfig.magazineCapacity = 20;
+  straightWeaponConfig.projectile.sprite = &oliveBulletTexture;
+  straightWeaponConfig.projectile.rotateWithVelocity = true;  // el pimiento va delante
   bouncingWeaponConfig = {};
   bouncingWeaponConfig.magazineCapacity = 10;
   bouncingWeaponConfig.projectile.behavior = ProjectileBehavior::Bouncing;
@@ -215,7 +238,9 @@ void PlayState::init() {
   bouncingWeaponConfig.projectile.gravity = 900.0f;
   bouncingWeaponConfig.projectile.bounceStrength = 0.72f;
   bouncingWeaponConfig.projectile.maxBounces = 6;
+  bouncingWeaponConfig.projectile.minBounceSpeed = 300.0f;
   bouncingWeaponConfig.projectile.color = ORANGE;
+  bouncingWeaponConfig.projectile.sprite = &peaBulletTexture;
   bouncingWeaponConfig.fireCooldown = 0.2f;
 
   WeaponConfig enemyWeaponConfig = {};
