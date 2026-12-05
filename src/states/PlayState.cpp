@@ -476,7 +476,7 @@ void PlayState::update(float deltaTime) {
                      (player2.getBounds().x >= goalX);
     if (p1Reached || p2Reached) {
       if (stateMachine) {
-        GameProgress::unlockLevel(currentLevel + 1);
+        GameProgress::completeLevel(currentLevel);  // también desbloquea el siguiente
         level.unload();
         stateMachine->addState(std::make_unique<VictoryState>(currentLevel, numPlayers), true);
         return;

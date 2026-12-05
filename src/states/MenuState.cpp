@@ -2,61 +2,108 @@
 #include "PlayState.hpp"
 #include "SkinSelectState.hpp"
 #include "core/StateMachine.hpp"
+#include "core/Worlds.hpp"
+#include "entities/CharacterSkin.hpp"
+#include "ui/UiTheme.hpp"
+#include <string>
 
 static void resetBoolArray(bool* arr, int size)
 {
     for(int i = 0; i < size; i++){
         arr[i] = false;
-    } 
+    }
 }
 
 void MenuState::init()
 {
-    const int screenWidth  = GetScreenWidth();
-    const int screenHeight = GetScreenHeight();
+    const float screenWidth  = static_cast<float>(GetScreenWidth());
+    const float screenHeight = static_cast<float>(GetScreenHeight());
+    const float centerX = screenWidth / 2.0f;
+    // La distribución está pensada para 960x640: las alturas se escalan con la ventana
+    const auto y = [screenHeight](float y640) { return screenHeight * y640 / 640.0f; };
 
     // --- Pestañas de modo (1P / 2P) ---
-    const float tabWidth  = 140.0f;
-    const float tabHeight = 36.0f;
+    const float tabWidth  = 150.0f;
+    const float tabHeight = 32.0f;
     const float tabGap    = 16.0f;
-    const float tabStartX = (screenWidth - (tabWidth * 2.0f + tabGap)) / 2.0f;
-    const float tabY      = screenHeight * 0.25f;
-
-    playerTabs[0] = { tabStartX,                   tabY, tabWidth, tabHeight };
-    playerTabs[1] = { tabStartX + tabWidth + tabGap, tabY, tabWidth, tabHeight };
+    const float tabStartX = centerX - tabWidth - tabGap / 2.0f;
+    playerTabs[0] = { tabStartX,                    y(164.0f), tabWidth, tabHeight };
+    playerTabs[1] = { tabStartX + tabWidth + tabGap, y(164.0f), tabWidth, tabHeight };
 
     // --- Botones de nivel ---
-    const float btnWidth  = 280.0f;
-    const float btnHeight = 44.0f;
-    const float btnX      = (screenWidth - btnWidth) / 2.0f;
-    const float btnStartY = screenHeight * 0.35f;
-    const float btnStepY  = screenHeight * 0.09f;
-
+    const float btnWidth  = 260.0f;
+    const float btnHeight = 38.0f;
     for (int i = 0; i < LEVEL_COUNT; i++) {
-        levelButtons[i] = { btnX, btnStartY + i * btnStepY, btnWidth, btnHeight };
+        levelButtons[i] = { centerX - btnWidth / 2.0f, y(226.0f + i * 56.0f),
+                            btnWidth, btnHeight };
     }
 
-    // --- Botones de utilidad ---
-    const float utilWidth  = 220.0f;
-    const float utilHeight = 38.0f;
-    const float utilX      = (screenWidth - utilWidth) / 2.0f;
-
-    skinsButton = { utilX, screenHeight * 0.65f, utilWidth, utilHeight };
-    exitButton  = { utilX, screenHeight * 0.74f, utilWidth, utilHeight };
+    // --- Botones de utilidad: botón a la izquierda y su etiqueta a la derecha ---
+    const float utilWidth  = 182.0f;
+    const float utilHeight = 34.0f;
+    const float tagWidth   = 186.0f;
+    const float tagGap     = 24.0f;
+    const float rowX = centerX - (utilWidth + tagGap + tagWidth) / 2.0f;
+    worldsButton = { rowX, y(412.0f), utilWidth, utilHeight };
+    worldsTag    = { rowX + utilWidth + tagGap, y(412.0f), tagWidth, utilHeight };
+    skinsButton  = { rowX, y(466.0f), utilWidth, utilHeight };
+    skinsTag     = { rowX + utilWidth + tagGap, y(466.0f), tagWidth, utilHeight };
+    exitButton   = { centerX - utilWidth / 2.0f, y(520.0f), utilWidth, utilHeight };
 
     resetBoolArray(playerTabsHovered, 2);
     resetBoolArray(levelButtonsHovered, LEVEL_COUNT);
+    worldsHovered = false;
     skinsHovered  = false;
     exitHovered   = false;
     selectedLevel = 0;
+    worldsMessageTimer = 0.0f;
     skinsPressed  = false;
     exitPressed   = false;
+
+    loadSkinIcons();
+}
+
+MenuState::~MenuState()
+{
+    unloadSkinIcons();
+}
+
+void MenuState::loadSkinIcons()
+{
+    if (skinIconsLoaded) return;
+    for (std::size_t i = 0; i < CHARACTER_SKIN_COUNT; ++i) {
+        const std::string folder = std::string("src/assets/characters/") +
+                                   CHARACTER_SKINS[i].folder + "/" +
+                                   CHARACTER_SKINS[i].prefix;
+        std::string path = folder + "_portrait.png";
+        if (!FileExists(path.c_str())) {
+            path = folder + "_idle.png";
+        }
+        skinIcons[i] = LoadTexture(path.c_str());
+        if (skinIcons[i].id != 0) {
+            GenTextureMipmaps(&skinIcons[i]);
+            SetTextureFilter(skinIcons[i], TEXTURE_FILTER_TRILINEAR);
+        }
+    }
+    skinIconsLoaded = true;
+}
+
+void MenuState::unloadSkinIcons()
+{
+    for (Texture2D& icon : skinIcons) {
+        if (icon.id != 0) {
+            UnloadTexture(icon);
+            icon = {};
+        }
+    }
+    skinIconsLoaded = false;
 }
 
 void MenuState::resume()
 {
     resetBoolArray(playerTabsHovered, 2);
     resetBoolArray(levelButtonsHovered, LEVEL_COUNT);
+    worldsHovered = false;
     skinsHovered  = false;
     exitHovered   = false;
     selectedLevel = 0;
@@ -94,19 +141,24 @@ void MenuState::handleInput()
     }
 
     // Botones de utilidad
-    skinsHovered = CheckCollisionPointRec(mousePos, skinsButton);
-    exitHovered  = CheckCollisionPointRec(mousePos, exitButton);
-    anyHovered   = anyHovered || skinsHovered || exitHovered;
+    worldsHovered = CheckCollisionPointRec(mousePos, worldsButton);
+    skinsHovered  = CheckCollisionPointRec(mousePos, skinsButton);
+    exitHovered   = CheckCollisionPointRec(mousePos, exitButton);
+    anyHovered    = anyHovered || worldsHovered || skinsHovered || exitHovered;
 
     SetMouseCursor(anyHovered ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
 
+    // Solo hay un mundo: de momento el botón avisa de que llegarán más
+    if (worldsHovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) worldsMessageTimer = 2.0f;
     if (skinsHovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) skinsPressed = true;
     if (exitHovered  && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) exitPressed  = true;
 }
 
 void MenuState::update(float deltaTime)
 {
-    (void)deltaTime;
+    if (worldsMessageTimer > 0.0f) {
+        worldsMessageTimer -= deltaTime;
+    }
 
     if (IsWindowResized()) { init(); return; }
 
@@ -126,97 +178,63 @@ void MenuState::update(float deltaTime)
     }
 }
 
-static void drawButton(Rectangle rec, bool hovered, const char* text, Color base, Color hover)
-{
-    Color bg      = hovered ? hover    : LIGHTGRAY;
-    Color border  = hovered ? base     : GRAY;
-    Color textCol = hovered ? base     : BLACK;
-
-    DrawRectangleRec(rec, bg);
-    DrawRectangleLinesEx(rec, 2.0f, border);
-
-    const int fontSize  = 18;
-    const int textWidth = MeasureText(text, fontSize);
-    DrawText(text,
-             (int)(rec.x + (rec.width  - textWidth) / 2.0f),
-             (int)(rec.y + (rec.height - fontSize)  / 2.0f),
-             fontSize, textCol);
-}
-
 void MenuState::render()
 {
-    const int screenWidth  = GetScreenWidth();
-    const int screenHeight = GetScreenHeight();
+    using UiTheme::ButtonState;
+    const float screenWidth  = static_cast<float>(GetScreenWidth());
+    const float screenHeight = static_cast<float>(GetScreenHeight());
 
-    ClearBackground(RAYWHITE);
+    UiTheme::drawBackground();
+    UiTheme::drawLogo(screenWidth / 2.0f, screenHeight * 14.0f / 640.0f, 400.0f);
 
-    // Título
-    const char* title      = "PAYOBROS";
-    const int   titleSize  = 50;
-    DrawText(title,
-             (screenWidth - MeasureText(title, titleSize)) / 2,
-             (int)(screenHeight * 0.08f), titleSize, DARKBLUE);
-
-    // Subtítulo
-    const char* sub     = "Selecciona el modo y el nivel para jugar";
-    const int   subSize = 18;
-    DrawText(sub,
-             (screenWidth - MeasureText(sub, subSize)) / 2,
-             (int)(screenHeight * 0.18f), subSize, DARKGRAY);
-
-    // Pestañas 1P / 2P
+    // Pestañas 1P / 2P: la elegida lleva halo azul
     const char* tabLabels[2] = { "1 JUGADOR", "2 JUGADORES" };
-    
     for (int i = 0; i < 2; i++) {
-        const bool isSelected = (selectedPlayers == i + 1);
-        const bool hovered    = playerTabsHovered[i];
-        Color bg      = isSelected ? DARKBLUE : (hovered ? SKYBLUE  : LIGHTGRAY);
-        Color border  = isSelected ? DARKBLUE : (hovered ? DARKBLUE : GRAY);
-        Color textCol = isSelected ? WHITE     : (hovered ? DARKBLUE : BLACK);
-
-        DrawRectangleRec(playerTabs[i], bg);
-        DrawRectangleLinesEx(playerTabs[i], 2.0f, border);
-
-        const int fontSize  = 16;
-        const int textWidth = MeasureText(tabLabels[i], fontSize);
-        DrawText(tabLabels[i],
-                 (int)(playerTabs[i].x + (playerTabs[i].width  - textWidth) / 2.0f),
-                 (int)(playerTabs[i].y + (playerTabs[i].height - fontSize)  / 2.0f),
-                 fontSize, textCol);
+        const ButtonState state = selectedPlayers == i + 1 ? ButtonState::Selected
+                                : playerTabsHovered[i]     ? ButtonState::Hover
+                                                           : ButtonState::Normal;
+        UiTheme::drawSplatButton(playerTabs[i], tabLabels[i], state, i, 16.0f);
     }
 
-    // Botones de nivel
+    // Botones de nivel: completado (✓), desbloqueado o bloqueado según el progreso
     for (int i = 0; i < LEVEL_COUNT; i++) {
         const bool unlocked = GameProgress::isLevelUnlocked(i + 1);
-        const bool hovered  = levelButtonsHovered[i];
-
-        Color bg, border, textCol;
-        if (!unlocked) {
-            bg      = Color{ 225, 225, 225, 255 };
-            border  = Color{ 170, 170, 170, 255 };
-            textCol = Color{ 130, 130, 130, 255 };
-        } else if (hovered) {
-            bg = SKYBLUE; border = DARKBLUE; textCol = DARKBLUE;
-        } else {
-            bg = LIGHTGRAY; border = DARKBLUE; textCol = BLACK;
-        }
-
+        const ButtonState state = !unlocked              ? ButtonState::Locked
+                                : levelButtonsHovered[i] ? ButtonState::Hover
+                                                         : ButtonState::Normal;
         const char* label = unlocked
             ? TextFormat("NIVEL %d", i + 1)
-            : TextFormat("NIVEL %d  [BLOQUEADO]", i + 1);
-
-        DrawRectangleRec(levelButtons[i], bg);
-        DrawRectangleLinesEx(levelButtons[i], 2.0f, border);
-
-        const int fontSize  = 18;
-        const int textWidth = MeasureText(label, fontSize);
-        DrawText(label,
-                 (int)(levelButtons[i].x + (levelButtons[i].width  - textWidth) / 2.0f),
-                 (int)(levelButtons[i].y + (levelButtons[i].height - fontSize)  / 2.0f),
-                 fontSize, textCol);
+            : TextFormat("NIVEL %d  ·  BLOQUEADO", i + 1);
+        UiTheme::drawSplatButton(levelButtons[i], label, state, 2 + i % 3,
+                                 unlocked ? 22.0f : 18.0f);
+        if (GameProgress::isLevelCompleted(i + 1)) {
+            UiTheme::drawCheck({ levelButtons[i].x + levelButtons[i].width - 6.0f,
+                                 levelButtons[i].y + levelButtons[i].height / 2.0f },
+                               11.0f);
+        }
     }
 
-    // Botones de utilidad
-    drawButton(skinsButton, skinsHovered, "ASPECTOS", DARKGREEN, LIME);
-    drawButton(exitButton,  exitHovered,  "SALIR",    MAROON,    Color{ 255, 205, 205, 255 });
+    // Mundos + mundo actual
+    UiTheme::drawSplatButton(worldsButton, "MUNDOS",
+                             worldsHovered ? ButtonState::Hover : ButtonState::Normal,
+                             5, 20.0f);
+    const WorldInfo& world = getCurrentWorld();
+    UiTheme::drawTag(worldsTag, worldsMessageTimer > 0.0f
+                                    ? "¡Próximamente!"
+                                    : TextFormat("Mundo %d · %s", world.number, world.name));
+
+    // Aspectos + aspecto actual (icono y nombre)
+    UiTheme::drawSplatButton(skinsButton, "ASPECTOS",
+                             skinsHovered ? ButtonState::Hover : ButtonState::Normal,
+                             3, 20.0f);
+    const CharacterSkin skin = getSelectedCharacterSkin();
+    const Texture2D* icon = nullptr;
+    for (std::size_t i = 0; i < CHARACTER_SKIN_COUNT; ++i) {
+        if (CHARACTER_SKINS[i].skin == skin) icon = &skinIcons[i];
+    }
+    UiTheme::drawTag(skinsTag, getCharacterSkinInfo(skin).name, icon);
+
+    UiTheme::drawSplatButton(exitButton, "SALIR",
+                             exitHovered ? ButtonState::Hover : ButtonState::Normal,
+                             1, 20.0f);
 }

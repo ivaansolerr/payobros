@@ -26,4 +26,5 @@ private:
   bool nextPressed = false;
   bool menuHovered = false;
   bool menuPressed = false;
+  float elapsed = 0.0f;   // tiempo en pantalla, para las animaciones
 };

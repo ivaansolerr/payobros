@@ -1,17 +1,18 @@
 #include "PauseState.hpp"
 #include "core/StateMachine.hpp"
+#include "ui/UiTheme.hpp"
 
 void PauseState::init() {
   int sw = GetScreenWidth();
   int sh = GetScreenHeight();
 
-  float btnWidth = 280.0f;
-  float btnHeight = 48.0f;
+  float btnWidth = 260.0f;
+  float btnHeight = 42.0f;
   float btnX = (sw - btnWidth) / 2.0f;
 
-  resumeButton = {btnX, sh * 0.42f, btnWidth, btnHeight};
-  menuButton   = {btnX, sh * 0.54f, btnWidth, btnHeight};
-  exitButton   = {btnX, sh * 0.66f, btnWidth, btnHeight};
+  resumeButton = {btnX, sh * 0.406f, btnWidth, btnHeight};
+  menuButton   = {btnX, sh * 0.516f, btnWidth, btnHeight};
+  exitButton   = {btnX, sh * 0.625f, btnWidth, btnHeight};
 
   resumeHovered = false;
   menuHovered = false;
@@ -73,21 +74,11 @@ void PauseState::update(float deltaTime) {
 }
 
 void PauseState::drawButton(Rectangle rec, bool hovered, const char *text,
-                            Color baseColor, Color hoverColor) {
-  Color bg = hovered ? hoverColor : Fade(WHITE, 0.15f);
-  Color border = hovered ? baseColor : Fade(WHITE, 0.4f);
-  Color textCol = hovered ? baseColor : WHITE;
-
-  DrawRectangleRec(rec, bg);
-  DrawRectangleLinesEx(rec, 2.0f, border);
-
-  int fontSize = 20;
-  int textWidth = MeasureText(text, fontSize);
-  DrawText(text,
-           (int)(rec.x + (rec.width - textWidth) / 2.0f),
-           (int)(rec.y + (rec.height - fontSize) / 2.0f),
-           fontSize,
-           textCol);
+                            int splat) {
+  UiTheme::drawSplatButton(rec, text,
+                           hovered ? UiTheme::ButtonState::Hover
+                                   : UiTheme::ButtonState::Normal,
+                           splat, 20.0f);
 }
 
 void PauseState::render() {
@@ -102,35 +93,18 @@ void PauseState::render() {
     ClearBackground(RAYWHITE);
   }
 
-  // 2. Overlay oscuro semitransparente encima de la partida
-  DrawRectangle(0, 0, sw, sh, Fade(BLACK, 0.6f));
+  // 2. Overlay oscuro semitransparente encima de la partida (la partida se sigue viendo)
+  DrawRectangle(0, 0, sw, sh, Color{10, 12, 30, 150});
 
-  // 3. Título
-  const char *title = "PAUSA";
-  int titleFontSize = 48;
-  int titleWidth = MeasureText(title, titleFontSize);
-  DrawText(title, (sw - titleWidth) / 2, (int)(sh * 0.25f),
-           titleFontSize, WHITE);
+  // 3. Título y subtítulo con la tipografía de los menús
+  UiTheme::drawTitle("PAUSA", sw / 2.0f, sh * 0.17f, 64.0f);
+  UiTheme::drawLabel("Partida en pausa", sw / 2.0f, sh * 0.306f, 18.0f);
 
-  // 4. Subtítulo
-  const char *subTitle = "Partida en pausa";
-  int subFontSize = 18;
-  int subWidth = MeasureText(subTitle, subFontSize);
-  DrawText(subTitle, (sw - subWidth) / 2, (int)(sh * 0.33f),
-           subFontSize, LIGHTGRAY);
+  // 4. Botones de mancha de mayonesa
+  drawButton(resumeButton, resumeHovered, "CONTINUAR", 0);
+  drawButton(menuButton, menuHovered, "PANTALLA DE INICIO", 3);
+  drawButton(exitButton, exitHovered, "SALIR DEL JUEGO", 4);
 
-  // 5. Botones
-  drawButton(resumeButton, resumeHovered, "CONTINUAR",
-             SKYBLUE, Fade(SKYBLUE, 0.3f));
-  drawButton(menuButton, menuHovered, "PANTALLA DE INICIO",
-             SKYBLUE, Fade(SKYBLUE, 0.3f));
-  drawButton(exitButton, exitHovered, "SALIR DEL JUEGO",
-             RED, Fade(RED, 0.3f));
-
-  // 6. Indicador de controles
-  const char *hint = "ESC: Reanudar partida";
-  int hintFontSize = 14;
-  int hintWidth = MeasureText(hint, hintFontSize);
-  DrawText(hint, (sw - hintWidth) / 2, (int)(sh * 0.82f),
-           hintFontSize, LIGHTGRAY);
+  // 5. Indicador de controles
+  UiTheme::drawLabel("ESC: reanudar partida", sw / 2.0f, sh * 0.81f, 15.0f);
 }
