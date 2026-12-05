@@ -46,8 +46,15 @@ struct CharacterHandAttachmentProfile {
 };
 
 // Añadir aquí poses solo para skins que no encajen con la mano normalizada.
+// Mayo y Ketchup están dibujados de frente: en las dos direcciones el arma va
+// en la mano exterior (lado derecho del sprite; al mirar a la izquierda el
+// código la refleja). Con la mano interior el arma cruzaba el cuerpo y el
+// recorte de la mano, que lleva un trozo de torso, tapaba la empuñadura.
+// Ketchup tiene la misma silueta que Mayo, así que comparte sus poses.
 inline const CharacterHandAttachmentProfile CHARACTER_HAND_PROFILES[] = {
-    {CharacterSkin::Mayo, &MAYO_RIGHT_HAND_ATTACHMENTS,
+    {CharacterSkin::Mayo, &MAYO_LEFT_HAND_ATTACHMENTS,
+     &MAYO_LEFT_HAND_ATTACHMENTS},
+    {CharacterSkin::Ketchup, &MAYO_LEFT_HAND_ATTACHMENTS,
      &MAYO_LEFT_HAND_ATTACHMENTS}
 };
 

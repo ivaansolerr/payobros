@@ -6,7 +6,10 @@
 using namespace std;
 
 const int SOLID_GID = 1;
-const int AMMO_BOX_GID = 4;
+const int AMMO_BOX_GID = 4;   // tarro de olivas (en Cocina.tsx, la caja de siempre)
+const int PEA_AMMO_GID = 3;   // tarro de guisantes (solo en Mundo1.tsx; en Cocina.tsx
+                              // el gid 3 es sólido y se queda como plataforma)
+const float AMMO_CRATE_SIZE = 48.0f;  // lado de la caja de munición en píxeles de mundo
 
 static string getAttr(const string& xml, const string& name, size_t tagStart)
 {
@@ -145,6 +148,9 @@ bool Level::load(const string& tmxPath, int levelNumber)
         return false;
     }
 
+    crateOlives = LoadTexture((folder + "/ammo/crate_olives.png").c_str());
+    cratePeas = LoadTexture((folder + "/ammo/crate_peas.png").c_str());
+
     TraceLog(LOG_INFO, "LEVEL: Tileset %s: %d columnas, imagen %s",
              tsxFile.c_str(), tilesetColumns, imageFile.c_str());
 
@@ -180,11 +186,15 @@ bool Level::load(const string& tmxPath, int levelNumber)
             });
         }
         // Si es caja de munición
-        else if (gid == AMMO_BOX_GID) {
+        else if (gid == AMMO_BOX_GID || gid == PEA_AMMO_GID) {
+            // La caja mide AMMO_CRATE_SIZE: centrada en su tile y apoyada en el mismo suelo
             ammoBoxes.push_back({
-                { posX, posY, static_cast<float>(tileWidth), static_cast<float>(tileHeight) },
+                { posX + (tileWidth - AMMO_CRATE_SIZE) * 0.5f,
+                  posY + tileHeight - AMMO_CRATE_SIZE,
+                  AMMO_CRATE_SIZE, AMMO_CRATE_SIZE },
                 gid,
-                true
+                true,
+                gid == PEA_AMMO_GID ? AmmoType::Peas : AmmoType::Olives
             });
             // Ocultamos de tiles[] para que el render normal de terreno no lo pinte doble
             tiles[i] = 0; 
@@ -238,6 +248,14 @@ void Level::unload()
     if (tileset.id != 0) {
         UnloadTexture(tileset);
         tileset = {};
+    }
+    if (crateOlives.id != 0) {
+        UnloadTexture(crateOlives);
+        crateOlives = {};
+    }
+    if (cratePeas.id != 0) {
+        UnloadTexture(cratePeas);
+        cratePeas = {};
     }
     tiles.clear();
     platforms.clear();
@@ -309,6 +327,17 @@ void Level::render() const
     for (const auto& box : ammoBoxes) {
         if (!box.active) continue;
 
+        const Texture2D& crate = box.type == AmmoType::Peas ? cratePeas : crateOlives;
+        if (crate.id != 0) {
+            const Rectangle crateSrc = {
+                0.0f, 0.0f,
+                static_cast<float>(crate.width), static_cast<float>(crate.height)
+            };
+            DrawTexturePro(crate, crateSrc, box.bounds, {0.0f, 0.0f}, 0.0f, WHITE);
+            continue;
+        }
+
+        // Sin sprite: se dibuja el tile en la esquina inferior de la zona de recogida
         const int id = box.gid - firstGid;
         const int tileColumn = id % tilesetColumns;
         const int tileRow = id / tilesetColumns;
@@ -319,7 +348,10 @@ void Level::render() const
             static_cast<float>(tileWidth),
             static_cast<float>(tileHeight)
         };
-        const Vector2 pos = { box.bounds.x, box.bounds.y };
+        const Vector2 pos = {
+            box.bounds.x + (box.bounds.width - tileWidth) * 0.5f,
+            box.bounds.y + box.bounds.height - tileHeight
+        };
 
         DrawTextureRec(tileset, src, pos, WHITE);
     }

@@ -51,6 +51,8 @@ private:
     Weapon* selectedWeapon = &weapon1;
     WeaponConfig straightWeaponConfig = {};
     WeaponConfig bouncingWeaponConfig = {};
+    Texture2D oliveBulletTexture = {};  // bala del lanza-olivas
+    Texture2D peaBulletTexture = {};    // bala del lanza-guisantes
     Level level;
     Texture2D background = {};          // fondo con parallax
     float backgroundParallax = 0.3f;    // 0 = fijo en pantalla, 1 = pegado al nivel
@@ -68,16 +70,24 @@ private:
     void drawRope(const Rope& rope) const;
     // Añadir aquí el arte y las proporciones; Player se ocupa del renderizado.
     std::vector<WeaponVisualEntry> weaponVisuals = {
+        // Lanza-olivas: tarro de aceitunas como tambor, cañón horizontal
         {WeaponType::Straight,
          WeaponVisualConfig{
-             "src/assets/weapons/straight_revolver.png",
+             "src/assets/weapons/olive_blaster.png",
              0.38f,
-             {0.18f, 0.70f},
-             {0.75f, 0.14f},
-             {0.97f, 0.10f}
+             {0.17f, 0.75f},   // empuñadura
+             {0.70f, 0.29f},   // base del cañón
+             {0.97f, 0.29f}    // boca
          }},
+        // Lanza-guisantes: depósito de guisantes y boca de embudo
         {WeaponType::Bouncing,
-         WeaponVisualConfig{"src/assets/weapons/bouncing_launcher.png", 0.45f}}
+         WeaponVisualConfig{
+             "src/assets/weapons/pea_blaster.png",
+             0.45f,
+             {0.15f, 0.80f},
+             {0.55f, 0.59f},
+             {0.97f, 0.59f}
+         }}
     };
     Camera2D camera = { 0 }; // scroll lateral
     float baseZoomMultiplier = 1.25f; // > 1.0f acerca la cámara, < 1.0f la aleja

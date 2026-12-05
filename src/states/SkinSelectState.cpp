@@ -1,6 +1,8 @@
 #include "SkinSelectState.hpp"
 #include "core/StateMachine.hpp"
+#include "ui/UiTheme.hpp"
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 SkinSelectState::~SkinSelectState()
@@ -21,13 +23,22 @@ void SkinSelectState::init()
             selectedIndex = i;
         }
 
-        const std::string path =
+        // Retrato en alta resolución; si la skin no lo tiene, el sprite idle
+        const std::string folder =
             std::string("src/assets/characters/") + skin.folder + "/" +
-            skin.prefix + "_idle.png";
+            skin.prefix;
+        std::string path = folder + "_portrait.png";
+        if (!FileExists(path.c_str())) {
+            path = folder + "_idle.png";
+        }
         previews[i] = LoadTexture(path.c_str());
         if (previews[i].id == 0) {
             TraceLog(LOG_ERROR, "SKINS: no se pudo cargar la vista previa %s",
                      path.c_str());
+        } else {
+            // El retrato se dibuja reducido: con mipmaps no salen dientes de sierra
+            GenTextureMipmaps(&previews[i]);
+            SetTextureFilter(previews[i], TEXTURE_FILTER_TRILINEAR);
         }
     }
     updateLayout();
@@ -37,30 +48,25 @@ void SkinSelectState::updateLayout()
 {
     const float screenWidth = static_cast<float>(GetScreenWidth());
     const float screenHeight = static_cast<float>(GetScreenHeight());
-    constexpr float gap = 12.0f;
-    const float cardWidth = std::max(
-        60.0f, std::min(150.0f, (screenWidth - 60.0f - gap * 4.0f) /
-                                   static_cast<float>(CHARACTER_SKIN_COUNT)));
-    const float totalWidth =
-        cardWidth * static_cast<float>(CHARACTER_SKIN_COUNT) + gap * 4.0f;
+    // Distribución pensada para 960x640: las alturas se escalan con la ventana
+    const float scaleY = screenHeight / 640.0f;
+    constexpr float cardWidth = 210.0f;
+    constexpr float cardHeight = 290.0f;
+    constexpr float gap = 30.0f;
+    const float totalWidth = cardWidth * static_cast<float>(CHARACTER_SKIN_COUNT) +
+                             gap * static_cast<float>(CHARACTER_SKIN_COUNT - 1);
     const float startX = (screenWidth - totalWidth) / 2.0f;
-    const float cardY = screenHeight * 0.38f;
 
     for (std::size_t i = 0; i < CHARACTER_SKIN_COUNT; ++i) {
         skinCards[i] = {
             startX + static_cast<float>(i) * (cardWidth + gap),
-            cardY,
+            160.0f * scaleY,
             cardWidth,
-            232.0f
+            cardHeight
         };
     }
 
-    backButton = {
-        (screenWidth - 240.0f) / 2.0f,
-        screenHeight * 0.77f,
-        240.0f,
-        46.0f
-    };
+    backButton = {(screenWidth - 220.0f) / 2.0f, 500.0f * scaleY, 220.0f, 40.0f};
 }
 
 void SkinSelectState::selectSkin(std::size_t index)
@@ -123,80 +129,61 @@ void SkinSelectState::update(float deltaTime)
 
 void SkinSelectState::render()
 {
-    ClearBackground(RAYWHITE);
+    using UiTheme::ButtonState;
+    const float screenWidth = static_cast<float>(GetScreenWidth());
+    const float scaleY = static_cast<float>(GetScreenHeight()) / 640.0f;
 
-    const int screenWidth = GetScreenWidth();
-    const char* title = "ASPECTOS";
-    const int titleSize = 42;
-    DrawText(title, (screenWidth - MeasureText(title, titleSize)) / 2, 70,
-             titleSize, DARKBLUE);
-
-    const char* instruction =
-        "Elige una skin. Usa las flechas o haz clic para seleccionarla.";
-    const int instructionSize = 17;
-    DrawText(instruction,
-             (screenWidth - MeasureText(instruction, instructionSize)) / 2,
-             150, instructionSize, DARKGRAY);
+    UiTheme::drawBackground();
+    UiTheme::drawTitle("ASPECTOS", screenWidth / 2.0f, 38.0f * scaleY, 58.0f);
+    UiTheme::drawLabel("Elige un personaje. Usa las flechas o haz clic.",
+                       screenWidth / 2.0f, 120.0f * scaleY, 18.0f);
 
     for (std::size_t i = 0; i < CHARACTER_SKIN_COUNT; ++i) {
         const Rectangle card = skinCards[i];
         const bool selected = i == selectedIndex;
-        const Color background = selected ? Color{225, 240, 255, 255}
-                                          : LIGHTGRAY;
-        const Color border = selected ? DARKBLUE : GRAY;
+        // Fichas de receta algo torcidas; todo su contenido gira con ellas
+        const float rotation = selected ? -2.5f : 2.0f;
+        const Vector2 center = {card.x + card.width / 2.0f,
+                                card.y + card.height / 2.0f};
+        const float radians = rotation * DEG2RAD;
+        const auto place = [&](float localX, float localY) {
+            // localX/Y: posición respecto al centro de la ficha sin girar
+            return Vector2{
+                center.x + localX * std::cos(radians) - localY * std::sin(radians),
+                center.y + localX * std::sin(radians) + localY * std::cos(radians)};
+        };
 
-        DrawRectangleRec(card, background);
-        DrawRectangleLinesEx(card, selected ? 3.0f : 1.0f, border);
+        UiTheme::drawPaperCard(card, rotation);
+        if (selected) {
+            // Charco de mayonesa a los pies del personaje elegido
+            UiTheme::drawTextureCentered(UiTheme::splatTexture(2),
+                                         place(0.0f, 58.0f), {180.0f, 62.0f},
+                                         rotation);
+        }
 
         const Texture2D& preview = previews[i];
         if (preview.id != 0) {
-            const float maxPreviewWidth = card.width - 24.0f;
-            const float maxPreviewHeight = 142.0f;
-            const float scale = std::min(
-                maxPreviewWidth / static_cast<float>(preview.width),
-                maxPreviewHeight / static_cast<float>(preview.height));
-            const float drawWidth = preview.width * scale;
-            const float drawHeight = preview.height * scale;
-            const Rectangle destination = {
-                card.x + (card.width - drawWidth) / 2.0f,
-                card.y + 16.0f + (maxPreviewHeight - drawHeight) / 2.0f,
-                drawWidth,
-                drawHeight
-            };
-            DrawTexturePro(preview,
-                           {0.0f, 0.0f, static_cast<float>(preview.width),
-                            static_cast<float>(preview.height)},
-                           destination, {0.0f, 0.0f}, 0.0f, WHITE);
+            const float drawHeight = 190.0f;
+            const float drawWidth = std::min(
+                card.width - 24.0f, preview.width * drawHeight / preview.height);
+            UiTheme::drawTextureCentered(preview, place(0.0f, -32.0f),
+                                         {drawWidth, drawHeight}, rotation);
         }
 
-        const char* name = CHARACTER_SKINS[i].name;
-        const int nameSize = 17;
-        DrawText(name,
-                 static_cast<int>(card.x +
-                     (card.width - MeasureText(name, nameSize)) / 2.0f),
-                 static_cast<int>(card.y + 172.0f), nameSize, BLACK);
-
+        UiTheme::drawTextCentered(CHARACTER_SKINS[i].name, place(0.0f, 86.0f),
+                                  22.0f,
+                                  selected ? UiTheme::BLUE_TEXT
+                                           : Color{90, 70, 50, 255},
+                                  rotation);
         if (selected) {
-            const char* selectedText = "SELECCIONADA";
-            const int selectedSize = 12;
-            DrawText(selectedText,
-                     static_cast<int>(card.x +
-                         (card.width - MeasureText(selectedText, selectedSize)) /
-                             2.0f),
-                     static_cast<int>(card.y + 199.0f), selectedSize, DARKBLUE);
+            UiTheme::drawTextCentered("SELECCIONADA", place(0.0f, 114.0f), 13.0f,
+                                      UiTheme::BLUE_TEXT, rotation);
         }
+        UiTheme::drawTape(place(-62.0f, -card.height / 2.0f + 2.0f), rotation + 4.0f);
+        UiTheme::drawTape(place(62.0f, -card.height / 2.0f + 2.0f), rotation - 4.0f);
     }
 
-    const Color buttonBackground = backHovered ? SKYBLUE : LIGHTGRAY;
-    DrawRectangleRec(backButton, buttonBackground);
-    DrawRectangleLinesEx(backButton, 2.0f, DARKBLUE);
-    const char* backText = "VOLVER";
-    const int backTextSize = 20;
-    DrawText(backText,
-             static_cast<int>(backButton.x +
-                 (backButton.width - MeasureText(backText, backTextSize)) /
-                     2.0f),
-             static_cast<int>(backButton.y +
-                 (backButton.height - backTextSize) / 2.0f),
-             backTextSize, DARKBLUE);
+    UiTheme::drawSplatButton(backButton, "VOLVER",
+                             backHovered ? ButtonState::Hover : ButtonState::Normal,
+                             5, 22.0f);
 }

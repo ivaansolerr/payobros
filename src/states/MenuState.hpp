@@ -1,13 +1,14 @@
 #pragma once
 #include "core/GameState.hpp"
 #include "core/GameProgress.hpp"
+#include "entities/CharacterSkin.hpp"
 #include <raylib.h>
 
 class MenuState : public GameState
 {
 public:
     MenuState() = default;
-    ~MenuState() override = default;
+    ~MenuState() override;
 
     void init() override;
     void handleInput() override;
@@ -25,14 +26,25 @@ private:
 
     Rectangle playerTabs[2] = {};
     Rectangle levelButtons[LEVEL_COUNT] = {};
+    Rectangle worldsButton = {};
+    Rectangle worldsTag = {};     // etiqueta con el mundo actual
     Rectangle skinsButton = {};
+    Rectangle skinsTag = {};      // etiqueta con el aspecto actual
     Rectangle exitButton = {};
 
     bool playerTabsHovered[2] = {};
     bool levelButtonsHovered[LEVEL_COUNT] = {};
+    bool worldsHovered = false;
     bool skinsHovered = false;
     bool exitHovered = false;
 
     bool skinsPressed = false;
     bool exitPressed  = false;
+    float worldsMessageTimer = 0.0f;  // > 0: se muestra "¡Próximamente!"
+
+    // Retratos de los aspectos para la etiqueta de ASPECTOS
+    Texture2D skinIcons[CHARACTER_SKIN_COUNT] = {};
+    bool skinIconsLoaded = false;
+    void loadSkinIcons();
+    void unloadSkinIcons();
 };

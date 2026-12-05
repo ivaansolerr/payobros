@@ -55,6 +55,7 @@ void Projectile::update(float deltaTime, int mapWidth) {
 
   if (config.behavior == ProjectileBehavior::Bouncing) {
     bool touchingPlatformNow = false;
+    bool touchingGround = false;
     for (b2ContactEdge *edge = body->GetContactList(); edge != nullptr;
          edge = edge->next) {
       if (!edge->contact->IsTouching()) {
@@ -63,12 +64,33 @@ void Projectile::update(float deltaTime, int mapWidth) {
 
       b2Fixture *fixtureA = edge->contact->GetFixtureA();
       b2Fixture *fixtureB = edge->contact->GetFixtureB();
-      if (fixtureA->GetFilterData().categoryBits ==
-              PhysicsUnits::PLATFORM_CATEGORY ||
-          fixtureB->GetFilterData().categoryBits ==
-              PhysicsUnits::PLATFORM_CATEGORY) {
-        touchingPlatformNow = true;
-        break;
+      const bool platformIsA = fixtureA->GetFilterData().categoryBits ==
+                               PhysicsUnits::PLATFORM_CATEGORY;
+      const bool platformIsB = fixtureB->GetFilterData().categoryBits ==
+                               PhysicsUnits::PLATFORM_CATEGORY;
+      if (!platformIsA && !platformIsB) {
+        continue;
+      }
+      touchingPlatformNow = true;
+
+      // La normal del manifold va de A a B. La orientamos de la plataforma
+      // a la bala: si apunta hacia arriba (y negativa), es suelo.
+      b2WorldManifold manifold;
+      edge->contact->GetWorldManifold(&manifold);
+      const float normalY =
+          platformIsA ? manifold.normal.y : -manifold.normal.y;
+      if (normalY < -0.7f) {
+        touchingGround = true;
+      }
+    }
+
+    if (touchingGround && config.minBounceSpeed > 0.0f) {
+      b2Vec2 velocity = body->GetLinearVelocity();
+      const float minUpSpeed =
+          config.minBounceSpeed / PhysicsUnits::PIXELS_PER_METER;
+      if (velocity.y > -minUpSpeed) {
+        velocity.y = -minUpSpeed;
+        body->SetLinearVelocity(velocity);
       }
     }
 
@@ -90,6 +112,23 @@ void Projectile::update(float deltaTime, int mapWidth) {
 
 void Projectile::render() const {
   if (!active) {
+    return;
+  }
+
+  if (config.sprite != nullptr && config.sprite->id != 0) {
+    float rotationDegrees = 0.0f;
+    if (config.rotateWithVelocity && body != nullptr) {
+      const b2Vec2 velocity = body->GetLinearVelocity();
+      if (velocity.LengthSquared() > 0.0001f) {
+        rotationDegrees = atan2f(velocity.y, velocity.x) * RAD2DEG;
+      }
+    }
+    const float size = config.spriteSize;
+    DrawTexturePro(*config.sprite,
+                   {0.0f, 0.0f, static_cast<float>(config.sprite->width),
+                    static_cast<float>(config.sprite->height)},
+                   {position.x, position.y, size, size},
+                   {size * 0.5f, size * 0.5f}, rotationDegrees, WHITE);
     return;
   }
 

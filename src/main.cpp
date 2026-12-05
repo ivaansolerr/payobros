@@ -1,5 +1,6 @@
 #include "core/StateMachine.hpp"
 #include "states/MenuState.hpp"
+#include "ui/UiTheme.hpp"
 #include <raylib.h>
 #include <memory>
 
@@ -10,9 +11,10 @@ int main()
 
     // Permitir ventana redimensionable
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
-    InitWindow(windowWidth, windowHeight, "Bienvenido a PayoBros");
+    InitWindow(windowWidth, windowHeight, "Bienvenido a MayoBros");
     SetExitKey(KEY_NULL); // Evitar que ESC cierre el juego para usarla en pausa
     SetTargetFPS(60);
+    UiTheme::load();   // fuente y texturas de los menús (necesita la ventana creada)
 
     float deltaTime = 0.0f;
 
@@ -45,8 +47,9 @@ int main()
             stateMachine.getCurrentState()->render();
             EndDrawing();
         }
-    } 
+    }
 
+    UiTheme::unload();
     CloseWindow();
     return 0;
 }
