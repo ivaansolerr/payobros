@@ -487,11 +487,6 @@ void PlayState::update(float deltaTime) {
         }
 
         enemy.update(deltaTime, targetPos, level);
-        if (enemy.tryShoot(targetPos)) {
-          Vector2 origin = enemy.getCenter();
-          Vector2 direction = {targetPos.x - origin.x, targetPos.y - origin.y};
-          enemyWeapon.shoot(origin, direction, physicsWorld);
-        }
 
         // Comprobación de muerte por toque lateral tras el movimiento del enemigo
         if (player1.isAlive() && CheckCollisionRecs(player1.getBounds(), enemy.getBounds())) {
@@ -616,7 +611,10 @@ void PlayState::update(float deltaTime) {
     if (player1.isAlive()) targets.push_back(player1.getCenter());
     if (numPlayers >= 2 && player2.isAlive()) targets.push_back(player2.getCenter());
 
-    enemySystem.Update(registry, deltaTime, level, targets);
+    std::vector<EnemyShot> shots = enemySystem.Update(registry, deltaTime, level, targets);
+    for (const EnemyShot &shot : shots) {
+      enemyWeapon.shoot(shot.origin, shot.direction, physicsWorld);
+    }
     weaponSystem.Update(registry, deltaTime);
     collisionSystem.Update(registry, deltaTime);
   }

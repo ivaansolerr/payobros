@@ -73,6 +73,22 @@ std::vector<EnemyShot> EnemySystem::Update(entt::registry &registry,
     if (moveX != 0.0f) tryWalk(bounds.rect, moveX, level);
   });
 
+  registry.view<Bounds, Shooter>().each([&](Bounds &bounds, Shooter &shooter) {
+    if (shooter.timer > 0.0f) shooter.timer -= deltaTime;
+    if (shooter.timer > 0.0f) return;
+
+    Vector2 center = centerOf(bounds.rect);
+    Vector2 target;
+    if (!nearestTarget(targets, center, target)) return;
+
+    float dx = target.x - center.x;
+    float dy = target.y - center.y;
+    if (std::sqrt(dx * dx + dy * dy) > shooter.range) return;
+
+    shooter.timer = shooter.cooldown;
+    shots.push_back({center, {dx, dy}});
+  });
+
   return shots;
 }
 
