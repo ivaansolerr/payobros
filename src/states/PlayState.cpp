@@ -611,7 +611,12 @@ void PlayState::update(float deltaTime) {
     // Sistemas ECS. El ORDEN importa: movimiento -> armas -> colisiones.
     // Cada sistema es de una persona; aquí solo se añade su línea.
     playerSystem.Update(registry, deltaTime);
-    enemySystem.Update(registry, deltaTime);
+    // Objetivos de los enemigos: los jugadores vivos
+    std::vector<Vector2> targets;
+    if (player1.isAlive()) targets.push_back(player1.getCenter());
+    if (numPlayers >= 2 && player2.isAlive()) targets.push_back(player2.getCenter());
+
+    enemySystem.Update(registry, deltaTime, level, targets);
     weaponSystem.Update(registry, deltaTime);
     collisionSystem.Update(registry, deltaTime);
   }

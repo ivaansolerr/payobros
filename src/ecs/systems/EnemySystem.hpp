@@ -1,9 +1,21 @@
 #pragma once
 
+#include "levels/Level.hpp"
 #include <entt/entt.hpp>
+#include <raylib.h>
+#include <vector>
 
-// Dueño: enemigos (Enemy: patrulla, persecución, disparo)
+struct EnemyShot {
+  Vector2 origin;
+  Vector2 direction;
+};
+
 class EnemySystem {
 public:
-  void Update(entt::registry &registry, float deltaTime);
+  // targets: centro de cada jugador vivo
+  std::vector<EnemyShot> Update(entt::registry &registry, float deltaTime,
+                                const Level &level,
+                                const std::vector<Vector2> &targets);
+
+  void Render(const entt::registry &registry);
 };
