@@ -4,6 +4,8 @@
 #include "GameOverState.hpp"
 #include "core/StateMachine.hpp"
 #include "core/GameProgress.hpp"
+#include "ecs/components/Components.hpp"
+#include "ecs/components/EnemyComponents.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -227,6 +229,20 @@ void PlayState::init() {
     Enemy e;
     e.init(sp.x, sp.y, sp.width, sp.height, sp.type);
     enemies.push_back(e);
+  }
+
+  for (const SpawnPoint& sp : level.getEnemySpawns()) {
+    auto entity = registry.create();
+    registry.emplace<EnemyTag>(entity);
+    registry.emplace<Bounds>(entity, Bounds{{sp.x, sp.y, sp.width, sp.height}});
+    registry.emplace<EnemyKind>(entity, EnemyKind{sp.type});
+
+    if (sp.type == EnemyType::Melee) {
+      registry.emplace<Patrol>(entity, Patrol{-1.0f, 150.0f});
+    } else {
+      registry.emplace<Chase>(entity, Chase{100.0f, 200.0f});
+      registry.emplace<Shooter>(entity, Shooter{2.0f, 2.0f, 350.0f});
+    }
   }
 
   straightWeaponConfig = {};
