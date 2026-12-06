@@ -224,15 +224,10 @@ void PlayState::init() {
     ropes.push_back(Rope(4, {2832.0f, 64.0f}, {2832.0f, 230.0f}));  // tabla alta
   }
 
-  enemies.clear();
-  for (const SpawnPoint& sp : level.getEnemySpawns()) {
-    Enemy e;
-    e.init(sp.x, sp.y, sp.width, sp.height, sp.type);
-    enemies.push_back(e);
-  }
-
+  enemiesSpawned = 0;
   for (const SpawnPoint& sp : level.getEnemySpawns()) {
     auto entity = registry.create();
+    ++enemiesSpawned;
     registry.emplace<EnemyTag>(entity);
     registry.emplace<Bounds>(entity, Bounds{{sp.x, sp.y, sp.width, sp.height}});
     registry.emplace<EnemyKind>(entity, EnemyKind{sp.type});
@@ -401,39 +396,30 @@ void PlayState::update(float deltaTime) {
       }
     }
 
-    // Colisión de los jugadores contra cualquier enemigo vivo (pisar para matar / colisión lateral)
-    for (auto &enemy : enemies) {
-      if (!enemy.isAlive()) continue;
+    // Colisión de los jugadores contra los enemigos (pisar para matar / colisión lateral)
+    for (auto enemy : registry.view<Bounds, EnemyTag>()) {
+      Rectangle eb = registry.get<Bounds>(enemy).rect;
+      float enemyCenterX = eb.x + eb.width / 2.0f;
 
-      Rectangle eb = enemy.getBounds();
-
-      if (player1.isAlive() && CheckCollisionRecs(player1.getBounds(), eb)) {
-        Rectangle pb = player1.getBounds();
-        float playerFeet = pb.y + pb.height;
-
-        bool stomping = player1.isFalling() && (playerFeet <= eb.y + 14.0f);
-
-        if (stomping) {
-          player1.bounceOnEnemy(eb.y, true);
-          enemy.kill();
-        } else {
-          player1.takeDamage(1,enemy.getCenter().x);
+      // Devuelve true si el jugador ha pisado al enemigo
+      auto touch = [&](Player &player) {
+        if (!player.isAlive() || !CheckCollisionRecs(player.getBounds(), eb)) {
+          return false;
         }
-      }
-
-      if (numPlayers >= 2 && player2.isAlive() && CheckCollisionRecs(player2.getBounds(), eb)) {
-        Rectangle pb = player2.getBounds();
-        float playerFeet = pb.y + pb.height;
-
-        bool stomping = player2.isFalling() && (playerFeet <= eb.y + 14.0f);
-
+        Rectangle pb = player.getBounds();
+        bool stomping = player.isFalling() && (pb.y + pb.height <= eb.y + 14.0f);
         if (stomping) {
-          player2.bounceOnEnemy(eb.y, true);
-          enemy.kill();
-        } else {
-          player2.takeDamage(1,enemy.getCenter().x);
+          player.bounceOnEnemy(eb.y, true);
+          return true;
         }
-      }
+        player.takeDamage(1, enemyCenterX);
+        return false;
+      };
+
+      bool dead = touch(player1);
+      if (numPlayers >= 2) dead = touch(player2) || dead;
+
+      if (dead) registry.destroy(enemy);
     }
 
     // Recolección de cajas de munición
@@ -462,55 +448,6 @@ void PlayState::update(float deltaTime) {
       if (stateMachine) {
         stateMachine->addState(
             std::make_unique<GameOverState>(currentLevel, numPlayers), false);
-      }
-    }
-
-    // Actualización de cada enemigo con persecución al jugador más cercano
-    for (auto &enemy : enemies) {
-      if (!enemy.isAlive()) continue;
-
-      if (player1.isAlive() || (numPlayers >= 2 && player2.isAlive())) {
-        Vector2 targetPos = player1.getCenter();
-        if (numPlayers >= 2 && player2.isAlive()) {
-          if (!player1.isAlive()) {
-            targetPos = player2.getCenter();
-          } else {
-            Vector2 ec = enemy.getCenter();
-            Vector2 p1c = player1.getCenter();
-            Vector2 p2c = player2.getCenter();
-            float dist1 = (p1c.x - ec.x) * (p1c.x - ec.x) + (p1c.y - ec.y) * (p1c.y - ec.y);
-            float dist2 = (p2c.x - ec.x) * (p2c.x - ec.x) + (p2c.y - ec.y) * (p2c.y - ec.y);
-            if (dist2 < dist1) {
-              targetPos = p2c;
-            }
-          }
-        }
-
-        enemy.update(deltaTime, targetPos, level);
-
-        // Comprobación de muerte por toque lateral tras el movimiento del enemigo
-        if (player1.isAlive() && CheckCollisionRecs(player1.getBounds(), enemy.getBounds())) {
-          Rectangle pb = player1.getBounds();
-          float playerFeet = pb.y + pb.height;
-          bool stomping = player1.isFalling() && (playerFeet <= enemy.getBounds().y + 14.0f);
-          if (stomping) {
-            player1.bounceOnEnemy(enemy.getBounds().y, true);
-            enemy.kill();
-          } else {
-            player1.takeDamage(1,enemy.getCenter().x);
-          }
-        }
-        if (numPlayers >= 2 && player2.isAlive() && CheckCollisionRecs(player2.getBounds(), enemy.getBounds())) {
-          Rectangle pb = player2.getBounds();
-          float playerFeet = pb.y + pb.height;
-          bool stomping = player2.isFalling() && (playerFeet <= enemy.getBounds().y + 14.0f);
-          if (stomping) {
-            player2.bounceOnEnemy(enemy.getBounds().y, true);
-            enemy.kill();
-          } else {
-            player2.takeDamage(1,enemy.getCenter().x);
-          }
-        }
       }
     }
 
@@ -564,9 +501,9 @@ void PlayState::update(float deltaTime) {
       knife.update(deltaTime, player1.getBounds(), player1.getFacingDirection().x);
 
       if (knife.isAttacking()) {
-        for (auto &enemy : enemies) {
-          if (enemy.isAlive() && CheckCollisionRecs(knife.getHitbox(), enemy.getBounds())) {
-            enemy.kill();
+        for (auto enemy : registry.view<Bounds, EnemyTag>()) {
+          if (CheckCollisionRecs(knife.getHitbox(), registry.get<Bounds>(enemy).rect)) {
+            registry.destroy(enemy);
           }
         }
       }
@@ -577,10 +514,10 @@ void PlayState::update(float deltaTime) {
       for (auto &proj : gun->getProjectiles()) {
         if (!proj->isActive()) continue;
 
-        for (auto &enemy : enemies) {
-          if (enemy.isAlive() && proj->checkCollision(enemy.getBounds())) {
+        for (auto enemy : registry.view<Bounds, EnemyTag>()) {
+          if (proj->checkCollision(registry.get<Bounds>(enemy).rect)) {
             proj->deactivate();
-            enemy.kill();
+            registry.destroy(enemy);
             break;
           }
         }
@@ -648,12 +585,7 @@ void PlayState::render() {
     drawRope(rope);
   }
 
-  // Entidades
-  for (const auto &enemy : enemies) {
-    if (enemy.isAlive()) {
-      enemy.render();
-    }
-  }
+  enemySystem.Render(registry);
 
   player1.render(getWeaponVisual(currentWeapon));
   if (numPlayers >= 2) {
@@ -734,15 +666,14 @@ void PlayState::render() {
     }
 
     // Comprobar si todos los enemigos han sido derrotados
-    bool allEnemiesDead = true;
-    for (const auto &enemy : enemies) {
-      if (enemy.isAlive()) {
-        allEnemiesDead = false;
-        break;
-      }
+    bool anyEnemyAlive = false;
+    for (auto enemy : registry.view<EnemyTag>()) {
+      (void)enemy;
+      anyEnemyAlive = true;
+      break;
     }
 
-    if (allEnemiesDead && !enemies.empty()) {
+    if (!anyEnemyAlive && enemiesSpawned > 0) {
       DrawText("\u00a1ENEMIGOS DERROTADOS!", screenWidth / 2 - 140, 40, 20,
                DARKGREEN);
     }

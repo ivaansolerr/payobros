@@ -1,7 +1,6 @@
 #pragma once
 #include "core/GameState.hpp"
 #include "entities/Player.hpp"
-#include "entities/Enemy.hpp"
 #include "entities/Rope.hpp"
 #include "objects/weapons/Weapon.hpp"
 #include "objects/weapons/MeleeWeapon.hpp"
@@ -60,7 +59,7 @@ private:
 
     Player player1;
     Player player2;
-    vector<Enemy> enemies;
+    int enemiesSpawned = 0;
     vector<Rope> ropes;
     Weapon weapon1;
     Weapon weapon2;

@@ -92,4 +92,10 @@ std::vector<EnemyShot> EnemySystem::Update(entt::registry &registry,
   return shots;
 }
 
-void EnemySystem::Render(const entt::registry &) {}   
+void EnemySystem::Render(const entt::registry &registry) {
+  registry.view<const Bounds, const EnemyKind>().each(
+      [](const Bounds &bounds, const EnemyKind &kind) {
+        Color color = (kind.type == EnemyType::Melee) ? BLACK : DARKPURPLE;
+        DrawRectangleRec(bounds.rect, color);
+      });
+}
