@@ -93,8 +93,7 @@ private:
     float baseZoomMultiplier = 1.25f; // > 1.0f acerca la cámara, < 1.0f la aleja
 
     WeaponType currentWeapon = WeaponType::Straight;
-    bool gameOver = false;
-    bool restartRequested = false;
+    bool gameOver = false;  // la pantalla de Game Over ya está apilada encima
 
     WeaponVisualConfig* getWeaponVisual(WeaponType type);
     const WeaponVisualConfig* getWeaponVisual(WeaponType type) const;

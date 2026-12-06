@@ -1,6 +1,7 @@
 #include "PlayState.hpp"
 #include "VictoryState.hpp"
 #include "PauseState.hpp"
+#include "GameOverState.hpp"
 #include "core/StateMachine.hpp"
 #include "core/GameProgress.hpp"
 #include <algorithm>
@@ -256,7 +257,6 @@ void PlayState::init() {
   weapon2.setConfig(bouncingWeaponConfig);
   selectedWeapon = &weapon1;
   gameOver = false;
-  restartRequested = false;
 
   camera.offset = {static_cast<float>(screenWidth) / 2.0f,
                    0.0f}; // El objetivo quedará centrado horizontalmente
@@ -267,8 +267,6 @@ void PlayState::init() {
 }
 
 void PlayState::handleInput() {
-  restartRequested = false;
-
   if (IsKeyPressed(KEY_ESCAPE)) {
     if (stateMachine) {
       stateMachine->addState(std::make_unique<PauseState>(), false);
@@ -322,10 +320,6 @@ void PlayState::handleInput() {
         selectedWeapon->handleInput(weaponOrigin,
                                     weaponDirection, physicsWorld);
       }
-    }
-  } else {
-    if (IsKeyPressed(KEY_R)) {
-      restartRequested = true;
     }
   }
 }
@@ -406,13 +400,14 @@ void PlayState::update(float deltaTime) {
       }
     }
 
-    if (numPlayers == 1) {
-      if (!player1.isAlive()) {
-        gameOver = true;
-      }
-    } else {
-      if (!player1.isAlive() || !player2.isAlive()) {
-        gameOver = true;
+    const bool p2Dead = (numPlayers >= 2 && !player2.isAlive());
+    
+    if (!player1.isAlive() || p2Dead) {
+      gameOver = true;
+      // Pantalla de Game Over encima de la partida congelada
+      if (stateMachine) {
+        stateMachine->addState(
+            std::make_unique<GameOverState>(currentLevel, numPlayers), false);
       }
     }
 
@@ -574,10 +569,6 @@ void PlayState::update(float deltaTime) {
         proj->deactivate();
       }
     }
-  } else {
-    if (restartRequested) {
-      init();
-    }
   }
 }
 
@@ -702,12 +693,5 @@ void PlayState::render() {
       DrawText("\u00a1ENEMIGOS DERROTADOS!", screenWidth / 2 - 140, 40, 20,
                DARKGREEN);
     }
-  } else {
-    DrawText("GAME OVER", screenWidth / 2 - 85, screenHeight / 2 - 45, 32,
-             MAROON);
-    DrawText("Presiona R para reiniciar", screenWidth / 2 - 105,
-             screenHeight / 2 - 5, 16, DARKGRAY);
-    DrawText("Presiona M para volver al men\u00fa", screenWidth / 2 - 125,
-             screenHeight / 2 + 25, 16, DARKGRAY);
   }
 }
