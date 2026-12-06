@@ -258,12 +258,48 @@ void PlayState::init() {
   selectedWeapon = &weapon1;
   gameOver = false;
 
-  camera.offset = {static_cast<float>(screenWidth) / 2.0f,
-                   0.0f}; // El objetivo quedará centrado horizontalmente
   camera.target = {player1.getBounds().x, 0.0f};
   camera.rotation = 0.0f;
-  float scaleY = static_cast<float>(screenHeight) / 640.0f;
-  camera.zoom = (scaleY > 0.0f ? scaleY : 1.0f) * baseZoomMultiplier;
+  lastScreenWidth = 0;  // fuerza a calcular zoom y offset para el tamaño actual
+  updateViewportIfNeeded();
+}
+
+// Ajusta la cámara al tamaño de la ventana. Solo trabaja cuando ese tamaño
+// cambia; el resto de frames es una comparación de dos enteros.
+// Se llama también desde render() para que la partida congelada detrás de
+// la pausa o del Game Over se reajuste (update() no se ejecuta ahí).
+void PlayState::updateViewportIfNeeded() {
+  const int width = GetScreenWidth();
+  const int height = GetScreenHeight();
+
+  // Ventana minimizada: no hay nada que ajustar (y evitamos dividir por 0)
+  if (width <= 0 || height <= 0) {
+    return;
+  }
+  if (width == lastScreenWidth && height == lastScreenHeight) {
+    return;
+  }
+  lastScreenWidth = width;
+  lastScreenHeight = height;
+
+  const float mapHeight = level.getHeight();
+  const float scaleY = height / (mapHeight > 0.0f ? mapHeight : 640.0f);
+  camera.zoom = scaleY * baseZoomMultiplier;
+  camera.offset = {width / 2.0f, 0.0f};  // el objetivo queda centrado en horizontal
+  clampCamera();
+}
+
+// Evita que la vista se salga de los bordes del mapa
+void PlayState::clampCamera() {
+  const float mapWidth = level.getWidth();
+  const float visibleWidth = lastScreenWidth / camera.zoom;
+
+  if (mapWidth > visibleWidth) {
+    camera.target.x = std::clamp(camera.target.x, visibleWidth / 2.0f,
+                                 mapWidth - visibleWidth / 2.0f);
+  } else {
+    camera.target.x = mapWidth / 2.0f;
+  }
 }
 
 void PlayState::handleInput() {
@@ -325,6 +361,7 @@ void PlayState::handleInput() {
 }
 
 void PlayState::update(float deltaTime) {
+  updateViewportIfNeeded();
 
   if (!gameOver) {
     const float mapWidth = level.getWidth();
@@ -493,27 +530,11 @@ void PlayState::update(float deltaTime) {
       targetX = (targetX + p2X) * 0.5f;
     }
 
-    float scaleY = static_cast<float>(screenHeight) / (mapHeightPx > 0.0f ? mapHeightPx : 640.0f);
-    camera.zoom = (scaleY > 0.0f ? scaleY : 1.0f) * baseZoomMultiplier;
-    camera.offset = {static_cast<float>(screenWidth) / 2.0f, 0.0f};
-
     // Suavizado de cámara (lerp)
     camera.target.x += (targetX - camera.target.x) * (deltaTime * 5.0f);
     camera.target.y = 0.0f; // Scroll estrictamente horizontal
 
-    // Limitar para que la vista no se salga de los bordes del mapa
-    float halfScreenWidth = (screenWidth / 2.0f) / camera.zoom;
-    float mapWidthPx = level.getWidth();
-
-    if (mapWidthPx > (screenWidth / camera.zoom)) {
-      if (camera.target.x - halfScreenWidth < 0.0f) {
-        camera.target.x = halfScreenWidth;
-      } else if (camera.target.x + halfScreenWidth > mapWidthPx) {
-        camera.target.x = mapWidthPx - halfScreenWidth;
-      }
-    } else {
-      camera.target.x = mapWidthPx * 0.5f;
-    }
+    clampCamera();
 
     // Campo de visión de la cámara en coordenadas del mundo
     float visibleWidth = screenWidth / camera.zoom;
@@ -573,6 +594,7 @@ void PlayState::update(float deltaTime) {
 }
 
 void PlayState::render() {
+  updateViewportIfNeeded();
 
   ClearBackground(RAYWHITE);
 

@@ -91,9 +91,14 @@ private:
     };
     Camera2D camera = { 0 }; // scroll lateral
     float baseZoomMultiplier = 1.25f; // > 1.0f acerca la cámara, < 1.0f la aleja
+    int lastScreenWidth = 0;          // último tamaño de ventana ya aplicado a la cámara
+    int lastScreenHeight = 0;
 
     WeaponType currentWeapon = WeaponType::Straight;
     bool gameOver = false;  // la pantalla de Game Over ya está apilada encima
+
+    void updateViewportIfNeeded();  // recalcula zoom y offset solo si la ventana cambió de tamaño
+    void clampCamera();             // mantiene la vista dentro del mapa
 
     WeaponVisualConfig* getWeaponVisual(WeaponType type);
     const WeaponVisualConfig* getWeaponVisual(WeaponType type) const;

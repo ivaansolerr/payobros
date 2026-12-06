@@ -24,6 +24,8 @@ private:
     int selectedPlayers = 1;
     int selectedLevel = 0; // 0 = ninguno, 1-N = nivel a lanzar
 
+    void updateLayout();          // recoloca los botones según el tamaño de ventana
+
     Rectangle playerTabs[2] = {};
     Rectangle levelButtons[LEVEL_COUNT] = {};
     Rectangle worldsButton = {};
