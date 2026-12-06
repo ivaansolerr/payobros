@@ -6,6 +6,13 @@
 #include "objects/weapons/Weapon.hpp"
 #include "objects/weapons/MeleeWeapon.hpp"
 #include "levels/Level.hpp"
+#include "ecs/systems/CollisionSystem.hpp"
+#include "ecs/systems/EnemySystem.hpp"
+#include "ecs/systems/PlayerRenderSystem.hpp"
+#include "ecs/systems/PlayerSystem.hpp"
+#include "ecs/systems/RenderSystem.hpp"
+#include "ecs/systems/WeaponSystem.hpp"
+#include <entt/entt.hpp>
 #include <box2d/box2d.h>
 #include <raylib.h>
 #include <vector>
@@ -36,6 +43,17 @@ public:
 
 private:
     b2World physicsWorld;
+
+    // ECS: va DESPUÉS de physicsWorld. Los miembros se destruyen en orden inverso
+    // y los componentes que guarden un b2Body* necesitan que el mundo siga vivo.
+    entt::registry registry;
+    EnemySystem enemySystem;
+    PlayerSystem playerSystem;
+    WeaponSystem weaponSystem;
+    CollisionSystem collisionSystem;
+    RenderSystem renderSystem;
+    PlayerRenderSystem playerRenderSystem;
+
     float physicsAccumulator = 0.0f;
     int numPlayers = 1;
     int currentLevel = 1;

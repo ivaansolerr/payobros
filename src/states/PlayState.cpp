@@ -140,6 +140,7 @@ const WeaponVisualConfig* PlayState::getWeaponVisual(WeaponType type) const
 
 void PlayState::init() {
 
+  registry.clear();
   weapon1.clear();
   weapon2.clear();
   knife.clear();
@@ -590,6 +591,13 @@ void PlayState::update(float deltaTime) {
         proj->deactivate();
       }
     }
+
+    // Sistemas ECS. El ORDEN importa: movimiento -> armas -> colisiones.
+    // Cada sistema es de una persona; aquí solo se añade su línea.
+    playerSystem.Update(registry, deltaTime);
+    enemySystem.Update(registry, deltaTime);
+    weaponSystem.Update(registry, deltaTime);
+    collisionSystem.Update(registry, deltaTime);
   }
 }
 
@@ -636,6 +644,10 @@ void PlayState::render() {
   weapon1.renderProjectiles();
   weapon2.renderProjectiles();
   enemyWeapon.renderProjectiles();
+
+  // Sistemas ECS de dibujo (dentro de BeginMode2D)
+  renderSystem.Render(registry);
+  playerRenderSystem.Render(registry);
 
 
   if (player1.isAlive()) {
