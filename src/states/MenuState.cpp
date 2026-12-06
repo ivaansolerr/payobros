@@ -14,7 +14,8 @@ static void resetBoolArray(bool* arr, int size)
     }
 }
 
-void MenuState::init()
+// Coloca los botones según el tamaño actual de la ventana
+void MenuState::updateLayout()
 {
     const float screenWidth  = static_cast<float>(GetScreenWidth());
     const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -49,6 +50,11 @@ void MenuState::init()
     skinsButton  = { rowX, y(466.0f), utilWidth, utilHeight };
     skinsTag     = { rowX + utilWidth + tagGap, y(466.0f), tagWidth, utilHeight };
     exitButton   = { centerX - utilWidth / 2.0f, y(520.0f), utilWidth, utilHeight };
+}
+
+void MenuState::init()
+{
+    updateLayout();
 
     resetBoolArray(playerTabsHovered, 2);
     resetBoolArray(levelButtonsHovered, LEVEL_COUNT);
@@ -101,6 +107,9 @@ void MenuState::unloadSkinIcons()
 
 void MenuState::resume()
 {
+    // La ventana pudo cambiar de tamaño mientras jugábamos (update no corría)
+    updateLayout();
+
     resetBoolArray(playerTabsHovered, 2);
     resetBoolArray(levelButtonsHovered, LEVEL_COUNT);
     worldsHovered = false;
@@ -160,7 +169,7 @@ void MenuState::update(float deltaTime)
         worldsMessageTimer -= deltaTime;
     }
 
-    if (IsWindowResized()) { init(); return; }
+    if (IsWindowResized()) { updateLayout(); }
 
     if (selectedLevel > 0) {
         const int lvl = selectedLevel;
