@@ -59,7 +59,7 @@ std::vector<EnemyShot> EnemySystem::Update(entt::registry &registry,
   // Persecución: todo lo que tenga Bounds + Chase
   registry.view<Bounds, Chase>().each([&](Bounds &bounds, Chase &chase) {
     Vector2 center = centerOf(bounds.rect);
-    Vector2 target;
+    Vector2 target = {0.0f, 0.0f};
     if (!nearestTarget(targets, center, target)) return;
 
     float dx = target.x - center.x;
@@ -78,7 +78,7 @@ std::vector<EnemyShot> EnemySystem::Update(entt::registry &registry,
     if (shooter.timer > 0.0f) return;
 
     Vector2 center = centerOf(bounds.rect);
-    Vector2 target;
+    Vector2 target = {0.0f, 0.0f};
     if (!nearestTarget(targets, center, target)) return;
 
     float dx = target.x - center.x;
