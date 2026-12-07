@@ -3,6 +3,8 @@
 #include "core/PhysicsUnits.hpp"
 #include "ecs/components/Components.hpp"
 #include "ecs/components/WeaponComponents.hpp"
+#include <cmath>
+#include <vector>
 
 static void destroyBody(entt::registry &registry, entt::entity entity) {
   PhysicsBody &physics = registry.get<PhysicsBody>(entity);
@@ -58,4 +60,101 @@ entt::entity WeaponSystem::Spawn(entt::registry &registry, b2World &world,
   return entity;
 }
 
-void WeaponSystem::Update(entt::registry &, float) {}
+void WeaponSystem::Update(entt::registry &registry, float, const Level &level,
+                          Rectangle cameraView) {
+  std::vector<entt::entity> finished;
+
+  registry.view<ProjectileData, PhysicsBody, Bounds>().each(
+      [&](entt::entity entity, ProjectileData &data, PhysicsBody &physics, Bounds &bounds) {
+        const ProjectileConfig &config = data.config;
+        b2Body *body = physics.body;
+
+        Vector2 position = PhysicsUnits::ToPixels(body->GetPosition());
+        bounds.rect = {position.x - config.radius, position.y - config.radius,
+                       config.radius * 2.0f, config.radius * 2.0f};
+
+        if (config.behavior == ProjectileBehavior::Bouncing) {
+          bool touchingPlatformNow = false;
+          bool touchingGround = false;
+          for (b2ContactEdge *edge = body->GetContactList(); edge != nullptr; edge = edge->next) {
+            if (!edge->contact->IsTouching()) continue;
+
+            b2Fixture *fixtureA = edge->contact->GetFixtureA();
+            b2Fixture *fixtureB = edge->contact->GetFixtureB();
+            const bool platformIsA = fixtureA->GetFilterData().categoryBits == PhysicsUnits::PLATFORM_CATEGORY;
+            const bool platformIsB = fixtureB->GetFilterData().categoryBits == PhysicsUnits::PLATFORM_CATEGORY;
+            if (!platformIsA && !platformIsB) continue;
+            touchingPlatformNow = true;
+
+            b2WorldManifold manifold;
+            edge->contact->GetWorldManifold(&manifold);
+            const float normalY = platformIsA ? manifold.normal.y : -manifold.normal.y;
+            if (normalY < -0.7f) touchingGround = true;
+          }
+
+          if (touchingGround && config.minBounceSpeed > 0.0f) {
+            b2Vec2 velocity = body->GetLinearVelocity();
+            const float minUpSpeed = config.minBounceSpeed / PhysicsUnits::PIXELS_PER_METER;
+            if (velocity.y > -minUpSpeed) {
+              velocity.y = -minUpSpeed;
+              body->SetLinearVelocity(velocity);
+            }
+          }
+
+          if (touchingPlatformNow && !data.touchingPlatform) {
+            ++data.bounceCount;
+            if (config.maxBounces >= 0 && data.bounceCount > config.maxBounces) {
+              finished.push_back(entity);
+              return;
+            }
+          }
+          data.touchingPlatform = touchingPlatformNow;
+        } else if (level.checkCollision(bounds.rect)) {
+          finished.push_back(entity);
+          return;
+        }
+
+        const bool outOfMap = MathUtils::IsOutOfBounds(
+            position, config.radius, static_cast<int>(level.getWidth()), GetScreenHeight());
+        const bool outsideCamera =
+            (bounds.rect.x + bounds.rect.width < cameraView.x) ||
+            (bounds.rect.x > cameraView.x + cameraView.width) ||
+            (bounds.rect.y + bounds.rect.height < cameraView.y) ||
+            (bounds.rect.y > cameraView.y + cameraView.height);
+        if (outOfMap || outsideCamera) finished.push_back(entity);
+      });
+
+  for (entt::entity entity : finished) {
+    registry.destroy(entity);
+  }
+}
+
+void WeaponSystem::Render(const entt::registry &registry) {
+  registry.view<const ProjectileData, const PhysicsBody, const Bounds>().each(
+      [](const ProjectileData &data, const PhysicsBody &physics, const Bounds &bounds) {
+        const ProjectileConfig &config = data.config;
+        Vector2 position = {bounds.rect.x + bounds.rect.width / 2.0f,
+                            bounds.rect.y + bounds.rect.height / 2.0f};
+
+        if (config.sprite != nullptr && config.sprite->id != 0) {
+          float rotationDegrees = 0.0f;
+          if (config.rotateWithVelocity) {
+            const b2Vec2 velocity = physics.body->GetLinearVelocity();
+            if (velocity.LengthSquared() > 0.0001f) {
+              rotationDegrees = atan2f(velocity.y, velocity.x) * RAD2DEG;
+            }
+          }
+          const float size = config.spriteSize;
+          DrawTexturePro(*config.sprite,
+                         {0.0f, 0.0f, static_cast<float>(config.sprite->width),
+                          static_cast<float>(config.sprite->height)},
+                         {position.x, position.y, size, size},
+                         {size * 0.5f, size * 0.5f}, rotationDegrees, WHITE);
+          return;
+        }
+
+        DrawCircleV(position, config.radius, config.color);
+        DrawCircleLines(static_cast<int>(position.x), static_cast<int>(position.y),
+                        config.radius, BLACK);
+      });
+}

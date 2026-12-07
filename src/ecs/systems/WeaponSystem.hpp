@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ecs/components/WeaponComponents.hpp"
+#include "levels/Level.hpp"
 #include <entt/entt.hpp>
 #include <raylib.h>
 
@@ -12,5 +13,6 @@ public:
                             Vector2 origin, Vector2 direction,
                             const ProjectileConfig &config,
                             ProjectileOwner owner);
-  void Update(entt::registry &registry, float deltaTime);
+  void Update(entt::registry &registry, float deltaTime, const Level &level, Rectangle cameraView);
+  void Render(const entt::registry &registry);
 };

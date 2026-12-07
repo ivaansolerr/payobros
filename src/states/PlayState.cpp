@@ -6,6 +6,7 @@
 #include "core/GameProgress.hpp"
 #include "ecs/components/Components.hpp"
 #include "ecs/components/EnemyComponents.hpp"
+#include "ecs/components/WeaponComponents.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -263,7 +264,8 @@ void PlayState::init() {
   enemyWeaponConfig.projectile.speed = 350.0f;
   enemyWeaponConfig.projectile.radius = 4.0f;
   enemyWeaponConfig.projectile.color = PURPLE;
-  enemyWeaponConfig.magazineCapacity = 100000;  
+  enemyWeaponConfig.owner = ProjectileOwner::Enemy;
+  enemyWeaponConfig.magazineCapacity = 100000;
   enemyWeapon.setConfig(enemyWeaponConfig);
 
   currentWeapon = WeaponType::Straight;
@@ -368,7 +370,7 @@ void PlayState::handleInput() {
             ? player1.getAttachedWeaponDirection(*weaponVisual)
             : player1.getFacingDirection();
         selectedWeapon->handleInput(weaponOrigin,
-                                    weaponDirection, physicsWorld);
+                                    weaponDirection, registry, physicsWorld);
       }
     }
   }
@@ -495,9 +497,9 @@ void PlayState::update(float deltaTime) {
     Rectangle cameraView = { cameraLeft, cameraTop, visibleWidth, visibleHeight };
 
     // Actualización de armas con colisión de terreno y límite de cámara
-    weapon1.update(deltaTime, level, cameraView);
-    weapon2.update(deltaTime, level, cameraView);
-    enemyWeapon.update(deltaTime, level, cameraView);
+    weapon1.update(deltaTime);
+    weapon2.update(deltaTime);
+    enemyWeapon.update(deltaTime);
 
     if (player1.isAlive()) {
       knife.update(deltaTime, player1.getBounds(), player1.getFacingDirection().x);
@@ -511,35 +513,40 @@ void PlayState::update(float deltaTime) {
       }
     }
 
-    // Impacto de balas contra los enemigos
-    for (Weapon *gun : {&weapon1, &weapon2}) {
-      for (auto &proj : gun->getProjectiles()) {
-        if (!proj->isActive()) continue;
+    // Impactos de balas: las del jugador matan enemigos, las enemigas dañan al jugador
+    std::vector<entt::entity> finished;
 
+    for (auto bullet : registry.view<ProjectileData, Bounds>()) {
+      const ProjectileData &data = registry.get<ProjectileData>(bullet);
+      const Rectangle &box = registry.get<Bounds>(bullet).rect;
+      Vector2 center = {box.x + box.width / 2.0f, box.y + box.height / 2.0f};
+      const float radius = data.config.radius;
+
+      if (data.owner == ProjectileOwner::Player) {
         for (auto enemy : registry.view<Bounds, EnemyTag>()) {
-          if (proj->checkCollision(registry.get<Bounds>(enemy).rect)) {
-            proj->deactivate();
-            registry.destroy(enemy);
+          if (CheckCollisionCircleRec(center, radius, registry.get<Bounds>(enemy).rect)) {
+            finished.push_back(bullet);
+            finished.push_back(enemy);
             break;
           }
+        }
+      } else {
+        auto hit = [&](Player &player) {
+          if (!player.isAlive() || !CheckCollisionCircleRec(center, radius, player.getBounds())) {
+            return false;
+          }
+          player.takeDamage(1, center.x);
+          return true;
+        };
+
+        if (hit(player1) || (numPlayers >= 2 && hit(player2))) {
+          finished.push_back(bullet);
         }
       }
     }
 
-    // Impacto de las balas de los enemigos contra los jugadores
-    for (auto &proj : enemyWeapon.getProjectiles()) {
-      if (!proj->isActive()) continue;
-
-      if (player1.isAlive() && proj->checkCollision(player1.getBounds())) {
-        player1.takeDamage(1, proj->getPosition().x);
-        proj->deactivate();
-        continue;
-      }
-
-      if (numPlayers >= 2 && player2.isAlive() && proj->checkCollision(player2.getBounds())) {
-        player2.takeDamage(1, proj->getPosition().x);
-        proj->deactivate();
-      }
+    for (entt::entity entity : finished) {
+      if (registry.valid(entity)) registry.destroy(entity);
     }
 
     // Sistemas ECS. El ORDEN importa: movimiento -> armas -> colisiones.
@@ -552,9 +559,9 @@ void PlayState::update(float deltaTime) {
 
     std::vector<EnemyShot> shots = enemySystem.Update(registry, deltaTime, level, targets);
     for (const EnemyShot &shot : shots) {
-      enemyWeapon.shoot(shot.origin, shot.direction, physicsWorld);
+      enemyWeapon.shoot(shot.origin, shot.direction, registry, physicsWorld);
     }
-    weaponSystem.Update(registry, deltaTime);
+    weaponSystem.Update(registry, deltaTime, level, cameraView);
     collisionSystem.Update(registry, deltaTime);
   }
 }
@@ -594,11 +601,8 @@ void PlayState::render() {
     player2.render();
   }
 
-  weapon1.renderProjectiles();
-  weapon2.renderProjectiles();
-  enemyWeapon.renderProjectiles();
-
   // Sistemas ECS de dibujo (dentro de BeginMode2D)
+  weaponSystem.Render(registry);
   renderSystem.Render(registry);
   playerRenderSystem.Render(registry);
 
