@@ -32,7 +32,9 @@ static void drawHealth(int x, int y, int health, int maxHealth,Color color){
 
 
 PlayState::PlayState(int numPlayers, int level)
-    : physicsWorld({0.0f, 9.8f}), numPlayers(numPlayers), currentLevel(level) {}
+    : physicsWorld({0.0f, 9.8f}), numPlayers(numPlayers), currentLevel(level) {
+  WeaponSystem::ConnectCleanup(registry);
+}
 
 PlayState::~PlayState()
 {
