@@ -1,10 +1,16 @@
 #pragma once
 
+#include "ecs/components/WeaponComponents.hpp"
 #include <entt/entt.hpp>
+#include <raylib.h>
 
 // Dueño: armas (Weapon, Projectile, MeleeWeapon, cajas de munición)
 class WeaponSystem {
 public:
   static void ConnectCleanup(entt::registry &registry);
+  static entt::entity Spawn(entt::registry &registry, b2World &world,
+                            Vector2 origin, Vector2 direction,
+                            const ProjectileConfig &config,
+                            ProjectileOwner owner);
   void Update(entt::registry &registry, float deltaTime);
 };
