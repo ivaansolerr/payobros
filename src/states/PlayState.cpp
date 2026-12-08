@@ -178,8 +178,8 @@ void PlayState::init() {
       registry.emplace<Patrol>(entity, Patrol{-1.0f, 150.0f});
       registry.emplace<EnemySprite>(entity);   // costillar enfadado animado
     } else {
-      registry.emplace<Chase>(entity, Chase{100.0f, 200.0f});
-      registry.emplace<Shooter>(entity, Shooter{2.0f, 2.0f, 350.0f});
+      registry.emplace<Chase>(entity, Chase{100.0f, 450.0f});
+      registry.emplace<Shooter>(entity, Shooter{0.5f, 1.5f, 500.0f});
       registry.emplace<EnemySprite>(entity);   // albóndiga soldado animada
     }
   }
