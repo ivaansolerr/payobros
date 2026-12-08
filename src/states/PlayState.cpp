@@ -173,9 +173,6 @@ const WeaponVisualConfig* PlayState::getWeaponVisual(WeaponType type) const
 void PlayState::init() {
 
   registry.clear();
-  weapon1.clear();
-  weapon2.clear();
-  enemyWeapon.clear();
   level.clearPhysicsBodies(physicsWorld);
   physicsAccumulator = 0.0f;
   std::string tmxPath = "src/assets/fondo.tmx";
@@ -292,21 +289,21 @@ void PlayState::init() {
   registry.emplace<Bounds>(knifeEntity);
   registry.emplace<MeleeAttack>(knifeEntity);
 
-  straightWeaponConfig = {};
-  straightWeaponConfig.magazineCapacity = 20;
-  straightWeaponConfig.projectile.sprite = &oliveBulletTexture;
-  straightWeaponConfig.projectile.rotateWithVelocity = true;  // el pimiento va delante
-  bouncingWeaponConfig = {};
-  bouncingWeaponConfig.magazineCapacity = 10;
-  bouncingWeaponConfig.projectile.behavior = ProjectileBehavior::Bouncing;
-  bouncingWeaponConfig.projectile.speed = 450.0f;
-  bouncingWeaponConfig.projectile.gravity = 900.0f;
-  bouncingWeaponConfig.projectile.bounceStrength = 0.72f;
-  bouncingWeaponConfig.projectile.maxBounces = 6;
-  bouncingWeaponConfig.projectile.minBounceSpeed = 300.0f;
-  bouncingWeaponConfig.projectile.color = ORANGE;
-  bouncingWeaponConfig.projectile.sprite = &peaBulletTexture;
-  bouncingWeaponConfig.fireCooldown = 0.2f;
+  WeaponConfig straightConfig = {};
+  straightConfig.magazineCapacity = 20;
+  straightConfig.projectile.sprite = &oliveBulletTexture;
+  straightConfig.projectile.rotateWithVelocity = true;  // el pimiento va delante
+  WeaponConfig bouncingConfig = {};
+  bouncingConfig.magazineCapacity = 10;
+  bouncingConfig.projectile.behavior = ProjectileBehavior::Bouncing;
+  bouncingConfig.projectile.speed = 450.0f;
+  bouncingConfig.projectile.gravity = 900.0f;
+  bouncingConfig.projectile.bounceStrength = 0.72f;
+  bouncingConfig.projectile.maxBounces = 6;
+  bouncingConfig.projectile.minBounceSpeed = 300.0f;
+  bouncingConfig.projectile.color = ORANGE;
+  bouncingConfig.projectile.sprite = &peaBulletTexture;
+  bouncingConfig.fireCooldown = 0.2f;
 
   WeaponConfig enemyWeaponConfig = {};
   enemyWeaponConfig.projectile.behavior = ProjectileBehavior::Straight;
@@ -315,12 +312,12 @@ void PlayState::init() {
   enemyWeaponConfig.projectile.color = Color{140, 12, 36, 255};   // granate fuerte
   enemyWeaponConfig.owner = ProjectileOwner::Enemy;
   enemyWeaponConfig.magazineCapacity = 100000;
-  enemyWeapon.setConfig(enemyWeaponConfig);
+  enemyGun = WeaponSystem::CreateGun(registry, enemyWeaponConfig);
 
   currentWeapon = WeaponType::Straight;
-  weapon1.setConfig(straightWeaponConfig);
-  weapon2.setConfig(bouncingWeaponConfig);
-  selectedWeapon = &weapon1;
+  straightGun = WeaponSystem::CreateGun(registry, straightConfig);
+  bouncingGun = WeaponSystem::CreateGun(registry, bouncingConfig);
+  selectedGun = straightGun;
   gameOver = false;
 
   camera.target = {boundsOf(player1).x, 0.0f};
@@ -386,17 +383,17 @@ void PlayState::handleInput() {
   if (!gameOver) {
     if (IsKeyPressed(KEY_ONE)) {
       currentWeapon = WeaponType::Straight;
-      selectedWeapon = &weapon1;
+      selectedGun = straightGun;
     } else if (IsKeyPressed(KEY_TWO)) {
       currentWeapon = WeaponType::Bouncing;
-      selectedWeapon = &weapon2;
+      selectedGun = bouncingGun;
     } else if (IsKeyPressed(KEY_THREE)) {
       currentWeapon = WeaponType::Knife;
     }
 
     // El cuchillo no tiene cargador: solo se recargan las armas de fuego
     if (IsKeyPressed(KEY_R) && currentWeapon != WeaponType::Knife) {
-      selectedWeapon->reload();
+      WeaponSystem::Reload(registry, selectedGun);
     }
 
     playerInputSystem.Update(registry);
@@ -415,8 +412,8 @@ void PlayState::handleInput() {
             registry, player1, weaponVisual);
         const Vector2 weaponDirection = PlayerRenderSystem::WeaponDirection(
             registry, player1, weaponVisual);
-        selectedWeapon->handleInput(weaponOrigin,
-                                    weaponDirection, registry, physicsWorld);
+        WeaponSystem::TryFire(registry, selectedGun, physicsWorld, weaponOrigin,
+                              weaponDirection, IsMouseButtonPressed(MOUSE_BUTTON_LEFT));
       }
     }
   }
@@ -437,12 +434,12 @@ void PlayState::update(float deltaTime) {
 
     collisionSystem.PlayersVsEnemies(registry);
 
-    // Cada tarro recarga su arma: olivas -> weapon1, guisantes -> weapon2
+    // Cada tarro recarga su arma: olivas -> straightGun, guisantes -> bouncingGun
     for (AmmoType type : collisionSystem.CollectAmmo(registry)) {
       if (type == AmmoType::Peas) {
-        weapon2.refillAmmo();
+        WeaponSystem::Refill(registry, bouncingGun);
       } else {
-        weapon1.refillAmmo();
+        WeaponSystem::Refill(registry, straightGun);
       }
     }
 
@@ -499,9 +496,7 @@ void PlayState::update(float deltaTime) {
     Rectangle cameraView = { cameraLeft, cameraTop, visibleWidth, visibleHeight };
 
     // Actualización de armas con colisión de terreno y límite de cámara
-    weapon1.update(deltaTime);
-    weapon2.update(deltaTime);
-    enemyWeapon.update(deltaTime);
+    weaponSystem.UpdateGuns(registry, deltaTime);
 
     if (isAlive(player1)) {
       weaponSystem.UpdateMelee(registry, deltaTime, boundsOf(player1),
@@ -521,7 +516,7 @@ void PlayState::update(float deltaTime) {
 
     std::vector<EnemyShot> shots = enemySystem.Update(registry, deltaTime, level, targets);
     for (const EnemyShot &shot : shots) {
-      enemyWeapon.shoot(shot.origin, shot.direction, registry, physicsWorld);
+      WeaponSystem::Shoot(registry, enemyGun, physicsWorld, shot.origin, shot.direction);
     }
     weaponSystem.Update(registry, deltaTime, level, cameraView);
   }
@@ -581,9 +576,10 @@ void PlayState::render() {
     HudWeaponInfo weaponInfo;
     weaponInfo.melee = currentWeapon == WeaponType::Knife;
     weaponInfo.name = currentWeapon == WeaponType::Bouncing ? "Rebotadora" : "Recta";
-    weaponInfo.ammo = selectedWeapon->getAmmoInMagazine();
-    weaponInfo.magazineCapacity = selectedWeapon->getMagazineCapacity();
-    weaponInfo.reloading = selectedWeapon->isReloading();
+    const Gun &gun = registry.get<Gun>(selectedGun);
+    weaponInfo.ammo = gun.ammo;
+    weaponInfo.magazineCapacity = gun.config.magazineCapacity;
+    weaponInfo.reloading = gun.reloadRemaining > 0.0f;
     hudSystem.Render(registry, player1, player2, numPlayers, screenWidth, currentLevel,
                      enemiesSpawned, weaponInfo);
   }

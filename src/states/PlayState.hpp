@@ -1,7 +1,7 @@
 #pragma once
 #include "core/GameState.hpp"
 #include "entities/Rope.hpp"
-#include "objects/weapons/Weapon.hpp"
+#include "ecs/components/GunComponents.hpp"
 #include "levels/Level.hpp"
 #include "ecs/components/Components.hpp"
 #include "ecs/systems/ClimbSystem.hpp"
@@ -69,12 +69,10 @@ private:
     Rectangle boundsOf(entt::entity player) const;
     Vector2 centerOf(entt::entity player) const;
     int enemiesSpawned = 0;
-    Weapon weapon1;
-    Weapon weapon2;
-    Weapon enemyWeapon;
-    Weapon* selectedWeapon = &weapon1;
-    WeaponConfig straightWeaponConfig = {};
-    WeaponConfig bouncingWeaponConfig = {};
+    entt::entity straightGun = entt::null;   // lanza-olivas
+    entt::entity bouncingGun = entt::null;   // lanza-guisantes
+    entt::entity enemyGun = entt::null;
+    entt::entity selectedGun = entt::null;
     Texture2D oliveBulletTexture = {};  // bala del lanza-olivas
     Texture2D peaBulletTexture = {};    // bala del lanza-guisantes
     Level level;

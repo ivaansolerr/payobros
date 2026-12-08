@@ -2,6 +2,7 @@
 #include "core/MathUtils.hpp"
 #include "core/PhysicsUnits.hpp"
 #include "ecs/components/Components.hpp"
+#include "ecs/components/GunComponents.hpp"
 #include "ecs/components/WeaponComponents.hpp"
 #include <cmath>
 #include <vector>
@@ -220,4 +221,67 @@ void WeaponSystem::RenderMelee(const entt::registry &registry) {
         DrawRing(center, melee.range * 0.55f, melee.range, startAngle, endAngle, 16,
                  Fade(WHITE, alpha));
       });
+}
+
+entt::entity WeaponSystem::CreateGun(entt::registry &registry, const WeaponConfig &config) {
+  entt::entity gun = registry.create();
+  Gun &data = registry.emplace<Gun>(gun);
+  data.config = config;
+  data.ammo = config.magazineCapacity;
+  return gun;
+}
+
+bool WeaponSystem::Shoot(entt::registry &registry, entt::entity gun, b2World &world,
+                         Vector2 origin, Vector2 direction) {
+  Gun &data = registry.get<Gun>(gun);
+  if (data.ammo <= 0 || data.reloadRemaining > 0.0f) {
+    return false;
+  }
+
+  Spawn(registry, world, origin, direction, data.config.projectile, data.config.owner);
+  --data.ammo;
+  return true;
+}
+
+void WeaponSystem::TryFire(entt::registry &registry, entt::entity gun, b2World &world,
+                           Vector2 origin, Vector2 direction, bool trigger) {
+  Gun &data = registry.get<Gun>(gun);
+  if (trigger && data.reloadRemaining <= 0.0f && data.cooldownRemaining <= 0.0f &&
+      Shoot(registry, gun, world, origin, direction)) {
+    registry.get<Gun>(gun).cooldownRemaining = data.config.fireCooldown;
+  }
+}
+
+void WeaponSystem::Reload(entt::registry &registry, entt::entity gun) {
+  Gun &data = registry.get<Gun>(gun);
+  if (data.ammo >= data.config.magazineCapacity || data.reloadRemaining > 0.0f) {
+    return;
+  }
+
+  if (data.config.reloadDuration <= 0.0f) {
+    data.ammo = data.config.magazineCapacity;
+    return;
+  }
+
+  data.reloadRemaining = data.config.reloadDuration;
+}
+
+void WeaponSystem::Refill(entt::registry &registry, entt::entity gun) {
+  Gun &data = registry.get<Gun>(gun);
+  data.ammo = data.config.magazineCapacity;
+  data.reloadRemaining = 0.0f;
+}
+
+void WeaponSystem::UpdateGuns(entt::registry &registry, float deltaTime) {
+  registry.view<Gun>().each([&](Gun &gun) {
+    gun.cooldownRemaining -= deltaTime;
+
+    if (gun.reloadRemaining > 0.0f) {
+      gun.reloadRemaining -= deltaTime;
+      if (gun.reloadRemaining <= 0.0f) {
+        gun.reloadRemaining = 0.0f;
+        gun.ammo = gun.config.magazineCapacity;
+      }
+    }
+  });
 }
