@@ -48,6 +48,7 @@ public:
     void clearPhysicsBodies(b2World& world);
 
     void render() const;
+    void renderAmmoBox(Rectangle bounds, AmmoType type, int gid) const;
 
     // Devuelve un puntero a la primera plataforma con la que colisione rect, o nullptr si no colisiona
     const Rectangle* checkCollision(Rectangle rect) const;

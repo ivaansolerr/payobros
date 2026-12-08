@@ -15,4 +15,5 @@ public:
                             ProjectileOwner owner);
   void Update(entt::registry &registry, float deltaTime, const Level &level, Rectangle cameraView);
   void Render(const entt::registry &registry);
+  void RenderPickups(const entt::registry &registry, const Level &level);
 };

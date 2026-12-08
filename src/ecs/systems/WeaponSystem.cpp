@@ -158,3 +158,10 @@ void WeaponSystem::Render(const entt::registry &registry) {
                         config.radius, BLACK);
       });
 }
+
+void WeaponSystem::RenderPickups(const entt::registry &registry, const Level &level) {
+  registry.view<const Bounds, const AmmoPickup>().each(
+      [&](const Bounds &bounds, const AmmoPickup &pickup) {
+        level.renderAmmoBox(bounds.rect, pickup.type, pickup.gid);
+      });
+}

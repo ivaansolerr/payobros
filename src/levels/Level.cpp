@@ -323,38 +323,37 @@ void Level::render() const
         DrawTextureRec(tileset, src, pos, WHITE);
     }
 
-    // 2. Dibujar cajas de munición que sigan activas
-    for (const auto& box : ammoBoxes) {
-        if (!box.active) continue;
+}
 
-        const Texture2D& crate = box.type == AmmoType::Peas ? cratePeas : crateOlives;
-        if (crate.id != 0) {
-            const Rectangle crateSrc = {
-                0.0f, 0.0f,
-                static_cast<float>(crate.width), static_cast<float>(crate.height)
-            };
-            DrawTexturePro(crate, crateSrc, box.bounds, {0.0f, 0.0f}, 0.0f, WHITE);
-            continue;
-        }
-
-        // Sin sprite: se dibuja el tile en la esquina inferior de la zona de recogida
-        const int id = box.gid - firstGid;
-        const int tileColumn = id % tilesetColumns;
-        const int tileRow = id / tilesetColumns;
-
-        const Rectangle src = {
-            static_cast<float>(tileColumn * tileWidth),
-            static_cast<float>(tileRow * tileHeight),
-            static_cast<float>(tileWidth),
-            static_cast<float>(tileHeight)
+void Level::renderAmmoBox(Rectangle bounds, AmmoType type, int gid) const
+{
+    const Texture2D& crate = type == AmmoType::Peas ? cratePeas : crateOlives;
+    if (crate.id != 0) {
+        const Rectangle crateSrc = {
+            0.0f, 0.0f,
+            static_cast<float>(crate.width), static_cast<float>(crate.height)
         };
-        const Vector2 pos = {
-            box.bounds.x + (box.bounds.width - tileWidth) * 0.5f,
-            box.bounds.y + box.bounds.height - tileHeight
-        };
-
-        DrawTextureRec(tileset, src, pos, WHITE);
+        DrawTexturePro(crate, crateSrc, bounds, {0.0f, 0.0f}, 0.0f, WHITE);
+        return;
     }
+
+    // Sin sprite: se dibuja el tile en la esquina inferior de la zona de recogida
+    const int id = gid - firstGid;
+    const int tileColumn = id % tilesetColumns;
+    const int tileRow = id / tilesetColumns;
+
+    const Rectangle src = {
+        static_cast<float>(tileColumn * tileWidth),
+        static_cast<float>(tileRow * tileHeight),
+        static_cast<float>(tileWidth),
+        static_cast<float>(tileHeight)
+    };
+    const Vector2 pos = {
+        bounds.x + (bounds.width - tileWidth) * 0.5f,
+        bounds.y + bounds.height - tileHeight
+    };
+
+    DrawTextureRec(tileset, src, pos, WHITE);
 }
 
 float Level::getPlatformY(Rectangle rect) const

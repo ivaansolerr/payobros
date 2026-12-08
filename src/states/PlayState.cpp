@@ -433,20 +433,20 @@ void PlayState::update(float deltaTime) {
     }
 
     // Recolección de cajas de munición
-    for (auto &box : level.getAmmoBoxes()) {
-      if (!box.active) continue;
+    for (auto box : registry.view<Bounds, AmmoPickup>()) {
+      const Rectangle &bounds = registry.get<Bounds>(box).rect;
 
-      bool collectedByP1 = player1.isAlive() && CheckCollisionRecs(player1.getBounds(), box.bounds);
-      bool collectedByP2 = (numPlayers >= 2) && player2.isAlive() && CheckCollisionRecs(player2.getBounds(), box.bounds);
+      bool collectedByP1 = player1.isAlive() && CheckCollisionRecs(player1.getBounds(), bounds);
+      bool collectedByP2 = (numPlayers >= 2) && player2.isAlive() && CheckCollisionRecs(player2.getBounds(), bounds);
 
       if (collectedByP1 || collectedByP2) {
-        box.active = false;
         // Cada tarro recarga su arma: olivas -> weapon1, guisantes -> weapon2
-        if (box.type == AmmoType::Peas) {
+        if (registry.get<AmmoPickup>(box).type == AmmoType::Peas) {
           weapon2.refillAmmo();
         } else {
           weapon1.refillAmmo();
         }
+        registry.destroy(box);
       }
     }
 
@@ -594,6 +594,7 @@ void PlayState::render() {
 
   // Nivel (plataformas)
   level.render();
+  weaponSystem.RenderPickups(registry, level);
 
   // Cuerdas (utensilios colgados)
   for (const auto &rope : ropes) {
