@@ -111,6 +111,15 @@ private:
              {0.15f, 0.80f},
              {0.55f, 0.59f},
              {0.97f, 0.59f}
+         }},
+        // Cuchillo de carnicero: se agarra por el mango y la hoja apunta hacia delante
+        {WeaponType::Knife,
+         WeaponVisualConfig{
+             "src/assets/weapons/cleaver_rest.png",
+             0.6f,
+             {0.18f, 0.35f},
+             {0.42f, 0.33f},
+             {0.97f, 0.33f}
          }}
     };
     Camera2D camera = { 0 }; // scroll lateral
@@ -119,6 +128,7 @@ private:
     int lastScreenHeight = 0;
 
     WeaponType currentWeapon = WeaponType::Straight;
+    float knifeSwingDegrees() const;  // giro del cuchillo en la mano según el ataque
     bool gameOver = false;  // la pantalla de Game Over ya está apilada encima
 
     void updateViewportIfNeeded();  // recalcula zoom y offset solo si la ventana cambió de tamaño

@@ -332,7 +332,8 @@ void PlayerRenderSystem::Update(entt::registry &registry, float deltaTime) {
 }
 
 void PlayerRenderSystem::Render(const entt::registry &registry, entt::entity player,
-                                const WeaponVisualConfig *weaponVisual) {
+                                const WeaponVisualConfig *weaponVisual,
+                                float weaponSwingDegrees) {
   const Rectangle &bounds = registry.get<Bounds>(player).rect;
   const PlayerStatus &status = registry.get<PlayerStatus>(player);
   const PlayerSkin &skin = registry.get<PlayerSkin>(player);
@@ -360,8 +361,11 @@ void PlayerRenderSystem::Render(const entt::registry &registry, entt::entity pla
   }
 
   const auto drawWeaponVisualLayer = [&]() {
+    // Al mirar a la izquierda el arma está reflejada: el giro va en sentido contrario
+    const float swing = facingDirectionX > 0.0f ? weaponSwingDegrees : -weaponSwingDegrees;
     DrawTexturePro(weaponVisual->texture, weaponData.weaponSource,
-                   weaponData.weaponDestination, gripPivot, weaponData.rotationDegrees, WHITE);
+                   weaponData.weaponDestination, gripPivot,
+                   weaponData.rotationDegrees + swing, WHITE);
   };
 
   const bool drawBehindCharacter =

@@ -199,7 +199,10 @@ void WeaponSystem::RenderMelee(const entt::registry &registry) {
         center.y = hitbox.y + hitbox.height / 2.0f;
         center.x = melee.facingX > 0.0f ? hitbox.x : hitbox.x + hitbox.width;
 
-        float sweep = progress * 2.0f;
+        // La estela sale con el tajo del cuchillo, no mientras lo alza (primer tercio)
+        if (progress < 0.33f) return;
+        const float slash = (progress - 0.33f) / 0.67f;
+        float sweep = slash * 1.5f;
         if (sweep > 1.0f) sweep = 1.0f;
         const float arcSize = 120.0f * sweep;
 
@@ -213,7 +216,7 @@ void WeaponSystem::RenderMelee(const entt::registry &registry) {
           startAngle = endAngle - arcSize;
         }
 
-        const float alpha = 0.7f * (1.0f - progress);
+        const float alpha = 0.6f * (1.0f - slash);
         DrawRing(center, melee.range * 0.55f, melee.range, startAngle, endAngle, 16,
                  Fade(WHITE, alpha));
       });

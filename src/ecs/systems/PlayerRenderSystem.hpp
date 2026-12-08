@@ -19,6 +19,8 @@ public:
                                  const WeaponVisualConfig *weaponVisual);
 
   void Update(entt::registry &registry, float deltaTime);
+  // weaponSwingDegrees: giro extra del arma alrededor de la mano (positivo = hacia abajo
+  // por delante del jugador), para el tajo del cuchillo
   void Render(const entt::registry &registry, entt::entity player,
-              const WeaponVisualConfig *weaponVisual);
+              const WeaponVisualConfig *weaponVisual, float weaponSwingDegrees = 0.0f);
 };

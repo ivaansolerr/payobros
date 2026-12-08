@@ -46,6 +46,7 @@ PlayState::~PlayState()
       UnloadTexture(entry.visual.texture);
     }
   }
+  enemySystem.UnloadTextures();
   for (Texture2D* bullet : {&oliveBulletTexture, &peaBulletTexture}) {
     if (bullet->id != 0) {
       UnloadTexture(*bullet);
@@ -130,6 +131,35 @@ void PlayState::drawRope(const Rope& rope) const
   DrawTextureV(u.hook, {x - u.hook.width / 2.0f, top}, WHITE);
 }
 
+float PlayState::knifeSwingDegrees() const
+{
+  // En reposo el cuchillo va algo levantado. Al atacar: lo alza, da el tajo hacia
+  // abajo y vuelve despacio. Se mide desde el inicio del ataque con el enfriamiento.
+  constexpr float REST = -25.0f;
+  constexpr float RAISED = -80.0f;
+  constexpr float SLASHED = 65.0f;
+  constexpr float WIND_UP = 0.05f;   // segundos alzando
+  constexpr float SLASH = 0.10f;     // segundos del tajo
+  constexpr float RECOVER = 0.20f;   // segundos volviendo a reposo
+
+  float angle = REST;
+  registry.view<const MeleeAttack>().each([&](const MeleeAttack &melee) {
+    if (melee.cooldownTimer <= 0.0f) return;
+    const float elapsed = melee.cooldown - melee.cooldownTimer;
+    const auto easeOut = [](float t) { return 1.0f - (1.0f - t) * (1.0f - t); };
+    if (elapsed < WIND_UP) {
+      angle = REST + (RAISED - REST) * easeOut(elapsed / WIND_UP);
+    } else if (elapsed < WIND_UP + SLASH) {
+      const float t = (elapsed - WIND_UP) / SLASH;
+      angle = RAISED + (SLASHED - RAISED) * t * t;   // acelera hacia abajo
+    } else if (elapsed < WIND_UP + SLASH + RECOVER) {
+      const float t = (elapsed - WIND_UP - SLASH) / RECOVER;
+      angle = SLASHED + (REST - SLASHED) * easeOut(t);
+    }
+  });
+  return angle;
+}
+
 const WeaponVisualConfig* PlayState::getWeaponVisual(WeaponType type) const
 {
   for (const WeaponVisualEntry& entry : weaponVisuals) {
@@ -174,6 +204,8 @@ void PlayState::init() {
       }
     }
   }
+
+  enemySystem.LoadTextures();
 
   // Sprites de las balas: se cargan una vez y las configs guardan un puntero
   const struct { Texture2D* texture; const char* path; } bulletSprites[] = {
@@ -232,14 +264,21 @@ void PlayState::init() {
     auto entity = registry.create();
     ++enemiesSpawned;
     registry.emplace<EnemyTag>(entity);
-    registry.emplace<Bounds>(entity, Bounds{{sp.x, sp.y, sp.width, sp.height}});
+    Rectangle enemyRect = {sp.x, sp.y, sp.width, sp.height};
+    if (sp.type == EnemyType::Melee) {
+      // El costillar mide 64x48, apoyado donde estaba el spawn
+      enemyRect = {sp.x, sp.y + sp.height - 48.0f, 64.0f, 48.0f};
+    }
+    registry.emplace<Bounds>(entity, Bounds{enemyRect});
     registry.emplace<EnemyKind>(entity, EnemyKind{sp.type});
 
     if (sp.type == EnemyType::Melee) {
       registry.emplace<Patrol>(entity, Patrol{-1.0f, 150.0f});
+      registry.emplace<EnemySprite>(entity);   // costillar enfadado animado
     } else {
       registry.emplace<Chase>(entity, Chase{100.0f, 200.0f});
       registry.emplace<Shooter>(entity, Shooter{2.0f, 2.0f, 350.0f});
+      registry.emplace<EnemySprite>(entity);   // albóndiga soldado animada
     }
   }
 
@@ -273,7 +312,7 @@ void PlayState::init() {
   enemyWeaponConfig.projectile.behavior = ProjectileBehavior::Straight;
   enemyWeaponConfig.projectile.speed = 350.0f;
   enemyWeaponConfig.projectile.radius = 4.0f;
-  enemyWeaponConfig.projectile.color = PURPLE;
+  enemyWeaponConfig.projectile.color = Color{140, 12, 36, 255};   // granate fuerte
   enemyWeaponConfig.owner = ProjectileOwner::Enemy;
   enemyWeaponConfig.magazineCapacity = 100000;
   enemyWeapon.setConfig(enemyWeaponConfig);
@@ -602,7 +641,8 @@ void PlayState::render() {
 
   enemySystem.Render(registry);
 
-  playerRenderSystem.Render(registry, player1, getWeaponVisual(currentWeapon));
+  playerRenderSystem.Render(registry, player1, getWeaponVisual(currentWeapon),
+                            currentWeapon == WeaponType::Knife ? knifeSwingDegrees() : 0.0f);
   if (numPlayers >= 2) {
     playerRenderSystem.Render(registry, player2, nullptr);
   }
