@@ -1,5 +1,6 @@
 #pragma once
 
+#include "levels/Level.hpp"
 #include "objects/ProjectileConfig.hpp"
 #include <box2d/box2d.h>
 
@@ -15,4 +16,9 @@ struct ProjectileData {
 struct PhysicsBody {
   b2Body *body = nullptr;
   b2World *world = nullptr;
+};
+
+struct AmmoPickup {
+  AmmoType type = AmmoType::Olives;
+  int gid = 0;
 };
