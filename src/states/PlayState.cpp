@@ -13,24 +13,19 @@
 #define screenWidth GetScreenWidth()
 #define screenHeight GetScreenHeight()
 
-static void drawHealth(int x, int y, int health, int maxHealth,Color color){
 
-  for(int i = 0;i < maxHealth; i++){
-    Color heartColor = LIGHTGRAY;
-    if(i < health){
-      heartColor = color;
-    }
-
-    const float hx = static_cast<float>(x + i * 22);
-    const float hy = static_cast<float>(y);
-    
-    // dos círculos arriba y un triángulo hacia abajo
-    DrawCircleV({hx + 5.0f, hy + 5.0f}, 5.0f, heartColor);
-    DrawCircleV({hx + 13.0f, hy + 5.0f}, 5.0f, heartColor);
-    DrawTriangle({hx, hy + 7.0f}, {hx + 9.0f, hy + 17.0f}, {hx + 18.0f, hy + 7.0f}, heartColor);
-  }
+bool PlayState::isAlive(entt::entity player) const {
+  return registry.get<PlayerStatus>(player).alive;
 }
 
+Rectangle PlayState::boundsOf(entt::entity player) const {
+  return registry.get<Bounds>(player).rect;
+}
+
+Vector2 PlayState::centerOf(entt::entity player) const {
+  const Rectangle b = boundsOf(player);
+  return {b.x + b.width / 2.0f, b.y + b.height / 2.0f};
+}
 
 PlayState::PlayState(int numPlayers, int level)
     : physicsWorld({0.0f, 9.8f}), numPlayers(numPlayers), currentLevel(level) {
@@ -199,12 +194,13 @@ void PlayState::init() {
 
   // player 1 rojo
   PlayerKeys keys1 = {KEY_A, KEY_D, KEY_SPACE, -1, KEY_W, KEY_S};
-  player1.init(registry, ps.x, ps.y, ps.width, ps.height, keys1, RED);
+  player1 = PlayerSystem::Create(registry, ps.x, ps.y, ps.width, ps.height, keys1, RED);
 
-  // player 2 azul 
+  // player 2 azul
+  player2 = entt::null;
   if (numPlayers >= 2) {
     PlayerKeys keys2 = {KEY_LEFT, KEY_RIGHT, KEY_UP, -1, KEY_UP, KEY_DOWN};
-    player2.init(registry, ps.x + 45.0f, ps.y, ps.width, ps.height, keys2, BLUE);
+    player2 = PlayerSystem::Create(registry, ps.x + 45.0f, ps.y, ps.width, ps.height, keys2, BLUE);
   }
 
   auto addRope = [&](int id, Vector2 top, Vector2 bottom) {
@@ -288,7 +284,7 @@ void PlayState::init() {
   selectedWeapon = &weapon1;
   gameOver = false;
 
-  camera.target = {player1.getBounds().x, 0.0f};
+  camera.target = {boundsOf(player1).x, 0.0f};
   camera.rotation = 0.0f;
   lastScreenWidth = 0;  // fuerza a calcular zoom y offset para el tamaño actual
   updateViewportIfNeeded();
@@ -367,7 +363,7 @@ void PlayState::handleInput() {
     playerInputSystem.Update(registry);
 
     // El clic acuchilla o dispara según el arma equipada
-    if (player1.isAlive()) {
+    if (isAlive(player1)) {
       if (currentWeapon == WeaponType::Knife) {
         if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
           registry.view<MeleeAttack>().each(
@@ -377,9 +373,9 @@ void PlayState::handleInput() {
         const WeaponVisualConfig* weaponVisual =
             getWeaponVisual(currentWeapon);
         const Vector2 weaponOrigin = PlayerRenderSystem::WeaponOrigin(
-            registry, player1.getEntity(), weaponVisual);
+            registry, player1, weaponVisual);
         const Vector2 weaponDirection = PlayerRenderSystem::WeaponDirection(
-            registry, player1.getEntity(), weaponVisual);
+            registry, player1, weaponVisual);
         selectedWeapon->handleInput(weaponOrigin,
                                     weaponDirection, registry, physicsWorld);
       }
@@ -396,22 +392,9 @@ void PlayState::update(float deltaTime) {
     climbSystem.Attach(registry);
     playerSystem.Update(registry, deltaTime, level, static_cast<int>(mapWidth));
 
-    if (player1.isAlive()) {
-      player1.update(deltaTime);
-    }
-    if (numPlayers >= 2 && player2.isAlive()) {
-      player2.update(deltaTime);
-    }
-
     climbSystem.Update(registry, deltaTime);
     playerRenderSystem.Update(registry, deltaTime);
-
-    if (player1.hasFallenOff(mapHeightPx)) {
-      player1.kill();
-    }
-    if (numPlayers >= 2 && player2.hasFallenOff(mapHeightPx)) {
-      player2.kill();
-    }
+    playerSystem.KillFallen(registry, static_cast<int>(mapHeightPx));
 
     // Colisión de los jugadores contra los enemigos (pisar para matar / colisión lateral)
     for (auto enemy : registry.view<Bounds, EnemyTag>()) {
@@ -419,17 +402,18 @@ void PlayState::update(float deltaTime) {
       float enemyCenterX = eb.x + eb.width / 2.0f;
 
       // Devuelve true si el jugador ha pisado al enemigo
-      auto touch = [&](Player &player) {
-        if (!player.isAlive() || !CheckCollisionRecs(player.getBounds(), eb)) {
+      auto touch = [&](entt::entity player) {
+        if (!isAlive(player) || !CheckCollisionRecs(boundsOf(player), eb)) {
           return false;
         }
-        Rectangle pb = player.getBounds();
-        bool stomping = player.isFalling() && (pb.y + pb.height <= eb.y + 14.0f);
+        Rectangle pb = boundsOf(player);
+        bool falling = registry.get<PlayerBody>(player).velocityY > 0.0f;
+        bool stomping = falling && (pb.y + pb.height <= eb.y + 14.0f);
         if (stomping) {
-          player.bounceOnEnemy(eb.y, true);
+          PlayerSystem::BounceOnEnemy(registry, player, eb.y, true);
           return true;
         }
-        player.takeDamage(1, enemyCenterX);
+        PlayerSystem::TakeDamage(registry, player, 1, enemyCenterX);
         return false;
       };
 
@@ -443,8 +427,8 @@ void PlayState::update(float deltaTime) {
     for (auto box : registry.view<Bounds, AmmoPickup>()) {
       const Rectangle &bounds = registry.get<Bounds>(box).rect;
 
-      bool collectedByP1 = player1.isAlive() && CheckCollisionRecs(player1.getBounds(), bounds);
-      bool collectedByP2 = (numPlayers >= 2) && player2.isAlive() && CheckCollisionRecs(player2.getBounds(), bounds);
+      bool collectedByP1 = isAlive(player1) && CheckCollisionRecs(boundsOf(player1), bounds);
+      bool collectedByP2 = (numPlayers >= 2) && isAlive(player2) && CheckCollisionRecs(boundsOf(player2), bounds);
 
       if (collectedByP1 || collectedByP2) {
         // Cada tarro recarga su arma: olivas -> weapon1, guisantes -> weapon2
@@ -457,9 +441,9 @@ void PlayState::update(float deltaTime) {
       }
     }
 
-    const bool p2Dead = (numPlayers >= 2 && !player2.isAlive());
+    const bool p2Dead = (numPlayers >= 2 && !isAlive(player2));
     
-    if (!player1.isAlive() || p2Dead) {
+    if (!isAlive(player1) || p2Dead) {
       gameOver = true;
       // Pantalla de Game Over encima de la partida congelada
       if (stateMachine) {
@@ -468,10 +452,10 @@ void PlayState::update(float deltaTime) {
       }
     }
 
-    const float goalX = mapWidth - player1.getBounds().width - 10.0f;
-    bool p1Reached = player1.isAlive() && (player1.getBounds().x >= goalX);
-    bool p2Reached = (numPlayers >= 2) && player2.isAlive() &&
-                     (player2.getBounds().x >= goalX);
+    const float goalX = mapWidth - boundsOf(player1).width - 10.0f;
+    bool p1Reached = isAlive(player1) && (boundsOf(player1).x >= goalX);
+    bool p2Reached = (numPlayers >= 2) && isAlive(player2) &&
+                     (boundsOf(player2).x >= goalX);
     if (p1Reached || p2Reached) {
       if (stateMachine) {
         GameProgress::completeLevel(currentLevel);  // también desbloquea el siguiente
@@ -488,11 +472,11 @@ void PlayState::update(float deltaTime) {
       physicsAccumulator -= physicsTimeStep;
     }
 
-    float targetX = player1.getBounds().x + player1.getBounds().width * 0.5f;
+    float targetX = boundsOf(player1).x + boundsOf(player1).width * 0.5f;
 
     // Si hay 2 jugadores vivos, centrar la cámara en el punto medio de ambos
-    if (numPlayers >= 2 && player1.isAlive() && player2.isAlive()) {
-      float p2X = player2.getBounds().x + player2.getBounds().width * 0.5f;
+    if (numPlayers >= 2 && isAlive(player1) && isAlive(player2)) {
+      float p2X = boundsOf(player2).x + boundsOf(player2).width * 0.5f;
       targetX = (targetX + p2X) * 0.5f;
     }
 
@@ -514,9 +498,9 @@ void PlayState::update(float deltaTime) {
     weapon2.update(deltaTime);
     enemyWeapon.update(deltaTime);
 
-    if (player1.isAlive()) {
-      weaponSystem.UpdateMelee(registry, deltaTime, player1.getBounds(),
-                               player1.getFacingDirection().x);
+    if (isAlive(player1)) {
+      weaponSystem.UpdateMelee(registry, deltaTime, boundsOf(player1),
+                               registry.get<PlayerInput>(player1).facingX);
 
       std::vector<entt::entity> struck;
       for (auto knife : registry.view<Bounds, MeleeAttack>()) {
@@ -553,11 +537,11 @@ void PlayState::update(float deltaTime) {
           }
         }
       } else {
-        auto hit = [&](Player &player) {
-          if (!player.isAlive() || !CheckCollisionCircleRec(center, radius, player.getBounds())) {
+        auto hit = [&](entt::entity player) {
+          if (!isAlive(player) || !CheckCollisionCircleRec(center, radius, boundsOf(player))) {
             return false;
           }
-          player.takeDamage(1, center.x);
+          PlayerSystem::TakeDamage(registry, player, 1, center.x);
           return true;
         };
 
@@ -575,8 +559,8 @@ void PlayState::update(float deltaTime) {
     // Cada sistema es de una persona; aquí solo se añade su línea.
     // Objetivos de los enemigos: los jugadores vivos
     std::vector<Vector2> targets;
-    if (player1.isAlive()) targets.push_back(player1.getCenter());
-    if (numPlayers >= 2 && player2.isAlive()) targets.push_back(player2.getCenter());
+    if (isAlive(player1)) targets.push_back(centerOf(player1));
+    if (numPlayers >= 2 && isAlive(player2)) targets.push_back(centerOf(player2));
 
     std::vector<EnemyShot> shots = enemySystem.Update(registry, deltaTime, level, targets);
     for (const EnemyShot &shot : shots) {
@@ -618,9 +602,9 @@ void PlayState::render() {
 
   enemySystem.Render(registry);
 
-  playerRenderSystem.Render(registry, player1.getEntity(), getWeaponVisual(currentWeapon));
+  playerRenderSystem.Render(registry, player1, getWeaponVisual(currentWeapon));
   if (numPlayers >= 2) {
-    playerRenderSystem.Render(registry, player2.getEntity(), nullptr);
+    playerRenderSystem.Render(registry, player2, nullptr);
   }
 
   // Sistemas ECS de dibujo (dentro de BeginMode2D)
@@ -628,7 +612,7 @@ void PlayState::render() {
   renderSystem.Render(registry);
 
 
-  if (player1.isAlive()) {
+  if (isAlive(player1)) {
     weaponSystem.RenderMelee(registry);
   }
 
@@ -637,10 +621,7 @@ void PlayState::render() {
   // UI
   if (!gameOver) {
 
-    drawHealth(screenWidth - 80, 10, player1.getHealth(), player1.getMaxHealth(), MAROON);
-    if (numPlayers >= 2) {
-      drawHealth(screenWidth - 80, 32, player2.getHealth(), player2.getMaxHealth(), DARKBLUE);
-    }
+    hudSystem.Render(registry, player1, player2, numPlayers, screenWidth);
 
     DrawText(TextFormat("NIVEL %d", currentLevel), screenWidth / 2 - 45, 10, 20, DARKBLUE);
 
@@ -668,28 +649,6 @@ void PlayState::render() {
                      selectedWeapon->getMagazineCapacity(),
                      selectedWeapon->isReloading() ? " | Recargando..." : ""),
           10, 30, 16, DARKGRAY);
-    }
-
-    if (numPlayers == 1) {
-      Rectangle pb = player1.getBounds();
-      DrawText(TextFormat("P1 X: %.0f | Y: %.0f", pb.x, pb.y), 10, 50, 16,
-               MAROON);
-    } else {
-      if (player1.isAlive()) {
-        Rectangle p1b = player1.getBounds();
-        DrawText(TextFormat("P1 (Rojo) X: %.0f | Y: %.0f", p1b.x, p1b.y), 10,
-                 50, 16, MAROON);
-      } else {
-        DrawText("P1 (Rojo): K.O.", 10, 50, 16, LIGHTGRAY);
-      }
-
-      if (player2.isAlive()) {
-        Rectangle p2b = player2.getBounds();
-        DrawText(TextFormat("P2 (Azul) X: %.0f | Y: %.0f", p2b.x, p2b.y), 10,
-                 70, 16, DARKBLUE);
-      } else {
-        DrawText("P2 (Azul): K.O.", 10, 70, 16, LIGHTGRAY);
-      }
     }
 
     // Comprobar si todos los enemigos han sido derrotados

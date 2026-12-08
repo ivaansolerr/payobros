@@ -32,6 +32,10 @@ constexpr float CLIMB_SPEED = 140.0f;
 constexpr float ROPE_SLIDE_SPEED = 65.0f;  // caída al no pulsar nada en la cuerda
 constexpr float ROPE_DETACH_COOLDOWN = 0.25f;
 constexpr float HURT_TIME = 0.5f;
+constexpr int MAX_HEALTH = 3;
+constexpr float INVULNERABLE_TIME = 1.0f;
+constexpr float KNOCKBACK_SPEED = 200.0f;  // empuje al recibir daño
+constexpr float KNOCKBACK_JUMP = -150.0f;
 }
 
 constexpr int PLAYER_ANIMATION_FRAMES = 5;  // idle, walk1, walk2, jump, fall

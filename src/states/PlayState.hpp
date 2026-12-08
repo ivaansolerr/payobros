@@ -1,10 +1,11 @@
 #pragma once
 #include "core/GameState.hpp"
-#include "entities/Player.hpp"
 #include "entities/Rope.hpp"
 #include "objects/weapons/Weapon.hpp"
 #include "levels/Level.hpp"
+#include "ecs/components/Components.hpp"
 #include "ecs/systems/ClimbSystem.hpp"
+#include "ecs/systems/HudSystem.hpp"
 #include "ecs/systems/CollisionSystem.hpp"
 #include "ecs/systems/EnemySystem.hpp"
 #include "ecs/systems/PlayerInputSystem.hpp"
@@ -55,13 +56,18 @@ private:
     CollisionSystem collisionSystem;
     RenderSystem renderSystem;
     PlayerRenderSystem playerRenderSystem;
+    HudSystem hudSystem;
 
     float physicsAccumulator = 0.0f;
     int numPlayers = 1;
     int currentLevel = 1;
 
-    Player player1;
-    Player player2;
+    entt::entity player1 = entt::null;
+    entt::entity player2 = entt::null;
+
+    bool isAlive(entt::entity player) const;
+    Rectangle boundsOf(entt::entity player) const;
+    Vector2 centerOf(entt::entity player) const;
     int enemiesSpawned = 0;
     Weapon weapon1;
     Weapon weapon2;
