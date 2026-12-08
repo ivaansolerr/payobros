@@ -435,48 +435,14 @@ void PlayState::update(float deltaTime) {
     playerRenderSystem.Update(registry, deltaTime);
     playerSystem.KillFallen(registry, static_cast<int>(mapHeightPx));
 
-    // Colisión de los jugadores contra los enemigos (pisar para matar / colisión lateral)
-    for (auto enemy : registry.view<Bounds, EnemyTag>()) {
-      Rectangle eb = registry.get<Bounds>(enemy).rect;
-      float enemyCenterX = eb.x + eb.width / 2.0f;
+    collisionSystem.PlayersVsEnemies(registry);
 
-      // Devuelve true si el jugador ha pisado al enemigo
-      auto touch = [&](entt::entity player) {
-        if (!isAlive(player) || !CheckCollisionRecs(boundsOf(player), eb)) {
-          return false;
-        }
-        Rectangle pb = boundsOf(player);
-        bool falling = registry.get<PlayerBody>(player).velocityY > 0.0f;
-        bool stomping = falling && (pb.y + pb.height <= eb.y + 14.0f);
-        if (stomping) {
-          PlayerSystem::BounceOnEnemy(registry, player, eb.y, true);
-          return true;
-        }
-        PlayerSystem::TakeDamage(registry, player, 1, enemyCenterX);
-        return false;
-      };
-
-      bool dead = touch(player1);
-      if (numPlayers >= 2) dead = touch(player2) || dead;
-
-      if (dead) registry.destroy(enemy);
-    }
-
-    // Recolección de cajas de munición
-    for (auto box : registry.view<Bounds, AmmoPickup>()) {
-      const Rectangle &bounds = registry.get<Bounds>(box).rect;
-
-      bool collectedByP1 = isAlive(player1) && CheckCollisionRecs(boundsOf(player1), bounds);
-      bool collectedByP2 = (numPlayers >= 2) && isAlive(player2) && CheckCollisionRecs(boundsOf(player2), bounds);
-
-      if (collectedByP1 || collectedByP2) {
-        // Cada tarro recarga su arma: olivas -> weapon1, guisantes -> weapon2
-        if (registry.get<AmmoPickup>(box).type == AmmoType::Peas) {
-          weapon2.refillAmmo();
-        } else {
-          weapon1.refillAmmo();
-        }
-        registry.destroy(box);
+    // Cada tarro recarga su arma: olivas -> weapon1, guisantes -> weapon2
+    for (AmmoType type : collisionSystem.CollectAmmo(registry)) {
+      if (type == AmmoType::Peas) {
+        weapon2.refillAmmo();
+      } else {
+        weapon1.refillAmmo();
       }
     }
 
@@ -541,58 +507,10 @@ void PlayState::update(float deltaTime) {
       weaponSystem.UpdateMelee(registry, deltaTime, boundsOf(player1),
                                registry.get<PlayerInput>(player1).facingX);
 
-      std::vector<entt::entity> struck;
-      for (auto knife : registry.view<Bounds, MeleeAttack>()) {
-        if (registry.get<MeleeAttack>(knife).attackTimer <= 0.0f) continue;
-        const Rectangle &hitbox = registry.get<Bounds>(knife).rect;
-
-        for (auto enemy : registry.view<Bounds, EnemyTag>()) {
-          if (CheckCollisionRecs(hitbox, registry.get<Bounds>(enemy).rect)) {
-            struck.push_back(enemy);
-          }
-        }
-      }
-
-      for (entt::entity enemy : struck) {
-        registry.destroy(enemy);
-      }
+      collisionSystem.MeleeHits(registry);
     }
 
-    // Impactos de balas: las del jugador matan enemigos, las enemigas dañan al jugador
-    std::vector<entt::entity> finished;
-
-    for (auto bullet : registry.view<ProjectileData, Bounds>()) {
-      const ProjectileData &data = registry.get<ProjectileData>(bullet);
-      const Rectangle &box = registry.get<Bounds>(bullet).rect;
-      Vector2 center = {box.x + box.width / 2.0f, box.y + box.height / 2.0f};
-      const float radius = data.config.radius;
-
-      if (data.owner == ProjectileOwner::Player) {
-        for (auto enemy : registry.view<Bounds, EnemyTag>()) {
-          if (CheckCollisionCircleRec(center, radius, registry.get<Bounds>(enemy).rect)) {
-            finished.push_back(bullet);
-            finished.push_back(enemy);
-            break;
-          }
-        }
-      } else {
-        auto hit = [&](entt::entity player) {
-          if (!isAlive(player) || !CheckCollisionCircleRec(center, radius, boundsOf(player))) {
-            return false;
-          }
-          PlayerSystem::TakeDamage(registry, player, 1, center.x);
-          return true;
-        };
-
-        if (hit(player1) || (numPlayers >= 2 && hit(player2))) {
-          finished.push_back(bullet);
-        }
-      }
-    }
-
-    for (entt::entity entity : finished) {
-      if (registry.valid(entity)) registry.destroy(entity);
-    }
+    collisionSystem.ProjectileHits(registry);
 
     // Sistemas ECS. El ORDEN importa: movimiento -> armas -> colisiones.
     // Cada sistema es de una persona; aquí solo se añade su línea.
@@ -606,7 +524,6 @@ void PlayState::update(float deltaTime) {
       enemyWeapon.shoot(shot.origin, shot.direction, registry, physicsWorld);
     }
     weaponSystem.Update(registry, deltaTime, level, cameraView);
-    collisionSystem.Update(registry, deltaTime);
   }
 }
 
