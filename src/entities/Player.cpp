@@ -153,17 +153,14 @@ void Player::init(entt::registry &registry, float x, float y, float width, float
     entity = registry.create();
     registry.emplace<PlayerTag>(entity);
     registry.emplace<Bounds>(entity, Bounds{{x, y, width, height}});
-    keys = k;
     color = c;
     registry.emplace<Health>(entity, Health{MAX_HEALTH, MAX_HEALTH});
     registry.emplace<PlayerStatus>(entity);
+    registry.emplace<PlayerControls>(entity, PlayerControls{k});
+    registry.emplace<PlayerInput>(entity);
     knockbackVelocityX = 0.0f;
     velocityY = 0.0f;
     grounded = false;
-    inputDirectionX = 0.0f;
-    inputDirectionY = 0.0f;
-    facingDirectionX = 1.0f;
-    jumpRequested = false;
     animationTime = 0.0f;
     state = PlayerState::NORMAL;
     attachedRope = nullptr;
@@ -171,33 +168,12 @@ void Player::init(entt::registry &registry, float x, float y, float width, float
     ropeDetachTimer = 0.0f;
 }
 
-void Player::handleInput()
-{
-    if (!statusRef().alive) return;
-
-    inputDirectionX = 0.0f;
-    inputDirectionY = 0.0f;
-    jumpRequested = false;
-
-    if (keys.left >= 0 && IsKeyDown(keys.left))   inputDirectionX -= 1.0f;
-    if (keys.right >= 0 && IsKeyDown(keys.right)) inputDirectionX += 1.0f;
-    if (keys.up >= 0 && IsKeyDown(keys.up))       inputDirectionY += 1.0f;
-    if (keys.down >= 0 && IsKeyDown(keys.down))   inputDirectionY -= 1.0f;
-
-    if (inputDirectionX != 0.0f) {
-        facingDirectionX = inputDirectionX > 0.0f ? 1.0f : -1.0f;
-    }
-
-    if (IsKeyPressed(keys.jump) ||
-        (keys.jumpAlt >= 0 && IsKeyPressed(keys.jumpAlt))) {
-        jumpRequested = true;
-    }
-}
-
 void Player::update(float deltaTime, const Level& level, int screenWidth)
 {
     Rectangle &bounds = boundsRef();
     PlayerStatus &status = statusRef();
+    const float inputDirectionX = inputRef().dirX;
+    const bool jumpRequested = inputRef().jumpRequested;
     if (!status.alive) return;
 
     animationTime += deltaTime;
@@ -316,6 +292,11 @@ void Player::checkRopeAttachment(const std::vector<Rope>& ropes)
 void Player::updateClimbing(float deltaTime)
 {
     Rectangle &bounds = boundsRef();
+    const PlayerInput &input = inputRef();
+    const bool jumpRequested = input.jumpRequested;
+    const float inputDirectionX = input.dirX;
+    const float inputDirectionY = input.dirY;
+    const float facingDirectionX = input.facingX;
     if (state != PlayerState::CLIMBING || attachedRope == nullptr) return;
 
     const Rope& rope = *attachedRope;
@@ -368,6 +349,8 @@ void Player::updateClimbing(float deltaTime)
 
 Player::AnimationSelection Player::getAnimationSelection() const
 {
+    const float inputDirectionX = inputRef().dirX;
+    const float inputDirectionY = inputRef().dirY;
     // Escalada y daño tienen fotogramas propios (fuera de AnimationPose) y no
     // llevan arma: las manos están en la cuerda o lanzadas hacia fuera.
     if (state == PlayerState::CLIMBING && hasClimb) {
@@ -445,6 +428,7 @@ Player::WeaponRenderData Player::getWeaponRenderData(
     const AnimationSelection& animation) const
 {
     const Rectangle &bounds = boundsRef();
+    const float facingDirectionX = inputRef().facingX;
     const Texture2D& weaponTexture = weaponVisual.texture;
     const Texture2D& characterTexture = *animation.texture;
     Rectangle handSource = {};
@@ -593,6 +577,7 @@ void Player::render(const WeaponVisualConfig* weaponVisual) const
 {
     const Rectangle &bounds = boundsRef();
     const PlayerStatus &status = statusRef();
+    const float facingDirectionX = inputRef().facingX;
     if (!status.alive) return;
     if (isInvulnerable()) {
         const int blink = static_cast<int>(status.invulnerableTimer * 10.0f);
@@ -686,6 +671,7 @@ Vector2 Player::getCenter() const
 Vector2 Player::getWeaponOrigin() const
 {
     const Rectangle &bounds = boundsRef();
+    const float facingDirectionX = inputRef().facingX;
     float muzzleX = facingDirectionX > 0.0f ? bounds.x + bounds.width : bounds.x;
     return {muzzleX, bounds.y + bounds.height / 2.0f};
 }

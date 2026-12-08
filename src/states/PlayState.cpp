@@ -359,11 +359,7 @@ void PlayState::handleInput() {
       selectedWeapon->reload();
     }
 
-    player1.handleInput();
-
-    if (numPlayers >= 2) {
-      player2.handleInput();
-    }
+    playerInputSystem.Update(registry);
 
     // El clic acuchilla o dispara según el arma equipada
     if (player1.isAlive()) {

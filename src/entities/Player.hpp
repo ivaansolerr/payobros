@@ -15,15 +15,6 @@ enum class PlayerState {
     CLIMBING
 };
 
-struct PlayerKeys {
-    int left = 0;
-    int right = 0;
-    int jump = 0;
-    int jumpAlt = -1;  // tecla secundaria de salto, usar -1 si no hay
-    int up = -1;       // trepar arriba / interactuar con cuerda
-    int down = -1;     // trepar abajo
-};
-
 class Player {
 public:
     Player() = default;
@@ -34,7 +25,6 @@ public:
 
     void init(entt::registry &registry, float x, float y, float width, float height,
               PlayerKeys keys, Color color);
-    void handleInput();
 
     // platformY -> la Y de la plataforma sobre la que está el jugador (-1 si no hay)
     // screenWidth ->  ancho de la pantalla (cacheado una vez por frame en PlayState)
@@ -43,7 +33,7 @@ public:
 
     Rectangle getBounds() const { return boundsRef(); }
     Vector2 getCenter() const;
-    Vector2 getFacingDirection() const { return {facingDirectionX, 0.0f}; }
+    Vector2 getFacingDirection() const { return {inputRef().facingX, 0.0f}; }
     Vector2 getWeaponOrigin() const;
     Vector2 getAttachedWeaponOrigin(
         const WeaponVisualConfig& weaponVisual) const;
@@ -114,8 +104,8 @@ private:
     Rectangle &boundsRef() const { return registry->get<Bounds>(entity).rect; }
     Health &healthRef() const { return registry->get<Health>(entity); }
     PlayerStatus &statusRef() const { return registry->get<PlayerStatus>(entity); }
+    PlayerInput &inputRef() const { return registry->get<PlayerInput>(entity); }
 
-    PlayerKeys keys = {};
     Color color = RED;
     Texture2D animationTextures[ANIMATION_FRAME_COUNT] = {};
     float animationTime = 0.0f;
@@ -132,12 +122,6 @@ private:
     bool grounded = false;
 
     float knockbackVelocityX = 0.0f;
-
-    // Input almacenado entre handleInput() y update()
-    float inputDirectionX = 0.0f;
-    float inputDirectionY = 0.0f;
-    float facingDirectionX = 1.0f;
-    bool jumpRequested = false;
 
     // Estado y mecánicas de cuerda
     PlayerState state = PlayerState::NORMAL;

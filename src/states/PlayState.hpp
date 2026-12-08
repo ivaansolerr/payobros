@@ -6,6 +6,7 @@
 #include "levels/Level.hpp"
 #include "ecs/systems/CollisionSystem.hpp"
 #include "ecs/systems/EnemySystem.hpp"
+#include "ecs/systems/PlayerInputSystem.hpp"
 #include "ecs/systems/PlayerRenderSystem.hpp"
 #include "ecs/systems/PlayerSystem.hpp"
 #include "ecs/systems/RenderSystem.hpp"
@@ -47,6 +48,7 @@ private:
     entt::registry registry;
     EnemySystem enemySystem;
     PlayerSystem playerSystem;
+    PlayerInputSystem playerInputSystem;
     WeaponSystem weaponSystem;
     CollisionSystem collisionSystem;
     RenderSystem renderSystem;
