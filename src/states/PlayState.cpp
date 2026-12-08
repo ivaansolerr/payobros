@@ -249,6 +249,10 @@ void PlayState::init() {
     registry.emplace<AmmoPickup>(entity, AmmoPickup{box.type, box.gid});
   }
 
+  auto knifeEntity = registry.create();
+  registry.emplace<Bounds>(knifeEntity);
+  registry.emplace<MeleeAttack>(knifeEntity);
+
   straightWeaponConfig = {};
   straightWeaponConfig.magazineCapacity = 20;
   straightWeaponConfig.projectile.sprite = &oliveBulletTexture;
