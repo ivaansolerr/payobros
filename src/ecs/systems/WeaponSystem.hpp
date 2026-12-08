@@ -16,4 +16,6 @@ public:
   void Update(entt::registry &registry, float deltaTime, const Level &level, Rectangle cameraView);
   void Render(const entt::registry &registry);
   void RenderPickups(const entt::registry &registry, const Level &level);
+  void UpdateMelee(entt::registry &registry, float deltaTime, Rectangle ownerBounds, float ownerFacingX);
+  void RenderMelee(const entt::registry &registry);
 };

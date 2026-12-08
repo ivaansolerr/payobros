@@ -165,3 +165,56 @@ void WeaponSystem::RenderPickups(const entt::registry &registry, const Level &le
         level.renderAmmoBox(bounds.rect, pickup.type, pickup.gid);
       });
 }
+
+void WeaponSystem::UpdateMelee(entt::registry &registry, float deltaTime,
+                               Rectangle ownerBounds, float ownerFacingX) {
+  registry.view<Bounds, MeleeAttack>().each([&](Bounds &bounds, MeleeAttack &melee) {
+    if (melee.cooldownTimer > 0.0f) melee.cooldownTimer -= deltaTime;
+    if (melee.attackTimer > 0.0f) melee.attackTimer -= deltaTime;
+
+    if (melee.attackRequested && melee.cooldownTimer <= 0.0f) {
+      melee.attackTimer = melee.duration;
+      melee.cooldownTimer = melee.cooldown;
+    }
+    melee.attackRequested = false;
+
+    melee.facingX = ownerFacingX >= 0.0f ? 1.0f : -1.0f;
+
+    const float x = melee.facingX > 0.0f ? ownerBounds.x + ownerBounds.width
+                                          : ownerBounds.x - melee.range;
+    const float y = ownerBounds.y + (ownerBounds.height - melee.height) / 2.0f;
+    bounds.rect = {x, y, melee.range, melee.height};
+  });
+}
+
+void WeaponSystem::RenderMelee(const entt::registry &registry) {
+  registry.view<const Bounds, const MeleeAttack>().each(
+      [](const Bounds &bounds, const MeleeAttack &melee) {
+        if (melee.attackTimer <= 0.0f) return;
+
+        const Rectangle &hitbox = bounds.rect;
+        const float progress = 1.0f - melee.attackTimer / melee.duration;
+
+        Vector2 center;
+        center.y = hitbox.y + hitbox.height / 2.0f;
+        center.x = melee.facingX > 0.0f ? hitbox.x : hitbox.x + hitbox.width;
+
+        float sweep = progress * 2.0f;
+        if (sweep > 1.0f) sweep = 1.0f;
+        const float arcSize = 120.0f * sweep;
+
+        float startAngle;
+        float endAngle;
+        if (melee.facingX > 0.0f) {
+          startAngle = -60.0f;
+          endAngle = startAngle + arcSize;
+        } else {
+          endAngle = 240.0f;
+          startAngle = endAngle - arcSize;
+        }
+
+        const float alpha = 0.7f * (1.0f - progress);
+        DrawRing(center, melee.range * 0.55f, melee.range, startAngle, endAngle, 16,
+                 Fade(WHITE, alpha));
+      });
+}

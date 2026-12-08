@@ -148,7 +148,6 @@ void PlayState::init() {
   registry.clear();
   weapon1.clear();
   weapon2.clear();
-  knife.clear();
   enemyWeapon.clear();
   level.clearPhysicsBodies(physicsWorld);
   physicsAccumulator = 0.0f;
@@ -369,7 +368,10 @@ void PlayState::handleInput() {
     // El clic acuchilla o dispara según el arma equipada
     if (player1.isAlive()) {
       if (currentWeapon == WeaponType::Knife) {
-        knife.handleInput();
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+          registry.view<MeleeAttack>().each(
+              [](MeleeAttack &melee) { melee.attackRequested = true; });
+        }
       } else {
         const WeaponVisualConfig* weaponVisual =
             getWeaponVisual(currentWeapon);
@@ -512,14 +514,23 @@ void PlayState::update(float deltaTime) {
     enemyWeapon.update(deltaTime);
 
     if (player1.isAlive()) {
-      knife.update(deltaTime, player1.getBounds(), player1.getFacingDirection().x);
+      weaponSystem.UpdateMelee(registry, deltaTime, player1.getBounds(),
+                               player1.getFacingDirection().x);
 
-      if (knife.isAttacking()) {
+      std::vector<entt::entity> struck;
+      for (auto knife : registry.view<Bounds, MeleeAttack>()) {
+        if (registry.get<MeleeAttack>(knife).attackTimer <= 0.0f) continue;
+        const Rectangle &hitbox = registry.get<Bounds>(knife).rect;
+
         for (auto enemy : registry.view<Bounds, EnemyTag>()) {
-          if (CheckCollisionRecs(knife.getHitbox(), registry.get<Bounds>(enemy).rect)) {
-            registry.destroy(enemy);
+          if (CheckCollisionRecs(hitbox, registry.get<Bounds>(enemy).rect)) {
+            struck.push_back(enemy);
           }
         }
+      }
+
+      for (entt::entity enemy : struck) {
+        registry.destroy(enemy);
       }
     }
 
@@ -619,7 +630,7 @@ void PlayState::render() {
 
 
   if (player1.isAlive()) {
-    knife.render();
+    weaponSystem.RenderMelee(registry);
   }
 
   EndMode2D();

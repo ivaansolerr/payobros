@@ -3,7 +3,6 @@
 #include "entities/Player.hpp"
 #include "entities/Rope.hpp"
 #include "objects/weapons/Weapon.hpp"
-#include "objects/weapons/MeleeWeapon.hpp"
 #include "levels/Level.hpp"
 #include "ecs/systems/CollisionSystem.hpp"
 #include "ecs/systems/EnemySystem.hpp"
@@ -63,7 +62,6 @@ private:
     vector<Rope> ropes;
     Weapon weapon1;
     Weapon weapon2;
-    MeleeWeapon knife;
     Weapon enemyWeapon;
     Weapon* selectedWeapon = &weapon1;
     WeaponConfig straightWeaponConfig = {};
