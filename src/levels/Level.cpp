@@ -193,7 +193,6 @@ bool Level::load(const string& tmxPath, int levelNumber)
                   posY + tileHeight - AMMO_CRATE_SIZE,
                   AMMO_CRATE_SIZE, AMMO_CRATE_SIZE },
                 gid,
-                true,
                 gid == PEA_AMMO_GID ? AmmoType::Peas : AmmoType::Olives
             });
             // Ocultamos de tiles[] para que el render normal de terreno no lo pinte doble

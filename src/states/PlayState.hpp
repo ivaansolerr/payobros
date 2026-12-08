@@ -79,17 +79,6 @@ private:
     Texture2D background = {};          // fondo con parallax
     float backgroundParallax = 0.3f;    // 0 = fijo en pantalla, 1 = pegado al nivel
 
-    // Cuerdas dibujadas como utensilios colgados: gancho + mango repetido + cabeza
-    struct UtensilSprite {
-        Texture2D hook = {};
-        Texture2D handle = {};
-        Texture2D head = {};
-    };
-    static constexpr int UTENSIL_COUNT = 4;
-    UtensilSprite utensils[UTENSIL_COUNT];
-    void loadUtensils();
-    void unloadUtensils();
-    void drawRope(const Rope& rope) const;
     // Añadir aquí el arte y las proporciones; Player se ocupa del renderizado.
     std::vector<WeaponVisualEntry> weaponVisuals = {
         // Lanza-olivas: tarro de aceitunas como tambor, cañón horizontal
@@ -126,7 +115,6 @@ private:
     int lastScreenHeight = 0;
 
     WeaponType currentWeapon = WeaponType::Straight;
-    float knifeSwingDegrees() const;  // giro del cuchillo en la mano según el ataque
     bool gameOver = false;  // la pantalla de Game Over ya está apilada encima
 
     void updateViewportIfNeeded();  // recalcula zoom y offset solo si la ventana cambió de tamaño

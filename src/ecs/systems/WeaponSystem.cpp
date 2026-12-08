@@ -285,3 +285,32 @@ void WeaponSystem::UpdateGuns(entt::registry &registry, float deltaTime) {
     }
   });
 }
+
+float WeaponSystem::KnifeSwingDegrees(const entt::registry &registry)
+{
+  // En reposo el cuchillo va algo levantado. Al atacar: lo alza, da el tajo hacia
+  // abajo y vuelve despacio. Se mide desde el inicio del ataque con el enfriamiento.
+  constexpr float REST = -25.0f;
+  constexpr float RAISED = -80.0f;
+  constexpr float SLASHED = 65.0f;
+  constexpr float WIND_UP = 0.05f;   // segundos alzando
+  constexpr float SLASH = 0.10f;     // segundos del tajo
+  constexpr float RECOVER = 0.20f;   // segundos volviendo a reposo
+
+  float angle = REST;
+  registry.view<const MeleeAttack>().each([&](const MeleeAttack &melee) {
+    if (melee.cooldownTimer <= 0.0f) return;
+    const float elapsed = melee.cooldown - melee.cooldownTimer;
+    const auto easeOut = [](float t) { return 1.0f - (1.0f - t) * (1.0f - t); };
+    if (elapsed < WIND_UP) {
+      angle = REST + (RAISED - REST) * easeOut(elapsed / WIND_UP);
+    } else if (elapsed < WIND_UP + SLASH) {
+      const float t = (elapsed - WIND_UP) / SLASH;
+      angle = RAISED + (SLASHED - RAISED) * t * t;   // acelera hacia abajo
+    } else if (elapsed < WIND_UP + SLASH + RECOVER) {
+      const float t = (elapsed - WIND_UP - SLASH) / RECOVER;
+      angle = SLASHED + (REST - SLASHED) * easeOut(t);
+    }
+  });
+  return angle;
+}

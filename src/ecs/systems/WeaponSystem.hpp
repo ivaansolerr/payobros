@@ -29,4 +29,6 @@ public:
   void RenderPickups(const entt::registry &registry, const Level &level);
   void UpdateMelee(entt::registry &registry, float deltaTime, Rectangle ownerBounds, float ownerFacingX);
   void RenderMelee(const entt::registry &registry);
+  // Giro del cuchillo en la mano según el ataque (grados)
+  static float KnifeSwingDegrees(const entt::registry &registry);
 };

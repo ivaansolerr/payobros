@@ -31,7 +31,6 @@ enum class AmmoType {
 struct AmmoBox {
     Rectangle bounds;
     int gid;         // Para saber qué tile dibujar
-    bool active = true;
     AmmoType type = AmmoType::Olives;
 };
 
