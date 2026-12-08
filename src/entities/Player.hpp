@@ -3,6 +3,7 @@
 #include <vector>
 #include <entt/entt.hpp>
 #include "ecs/components/Components.hpp"
+#include "ecs/components/PlayerComponents.hpp"
 #include "AnimationPose.hpp"
 #include "Rope.hpp"
 #include "WeaponAttachment.hpp"
@@ -49,13 +50,13 @@ public:
     Vector2 getAttachedWeaponDirection(
         const WeaponVisualConfig& weaponVisual) const;
 
-    bool isAlive() const { return alive; }
-    void kill() { alive = false; }
+    bool isAlive() const { return statusRef().alive; }
+    void kill() { statusRef().alive = false; }
 
-    int getHealth() const { return health; }
-    int getMaxHealth() const { return MAX_HEALTH; }
+    int getHealth() const { return healthRef().current; }
+    int getMaxHealth() const { return healthRef().max; }
 
-    bool isInvulnerable() const {return invulnerableTimer > 0.0f;}
+    bool isInvulnerable() const { return statusRef().invulnerableTimer > 0.0f; }
     bool takeDamage(int amount,float fromX);
 
     bool hasFallenOff(int screenHeight) const;;
@@ -111,10 +112,11 @@ private:
     entt::registry *registry = nullptr;
     entt::entity entity = entt::null;
     Rectangle &boundsRef() const { return registry->get<Bounds>(entity).rect; }
+    Health &healthRef() const { return registry->get<Health>(entity); }
+    PlayerStatus &statusRef() const { return registry->get<PlayerStatus>(entity); }
 
     PlayerKeys keys = {};
     Color color = RED;
-    bool alive = true;
     Texture2D animationTextures[ANIMATION_FRAME_COUNT] = {};
     float animationTime = 0.0f;
 
@@ -129,9 +131,6 @@ private:
     float velocityY = 0.0f;
     bool grounded = false;
 
-    int health = MAX_HEALTH;
-
-    float invulnerableTimer = 0.0f;
     float knockbackVelocityX = 0.0f;
 
     // Input almacenado entre handleInput() y update()
@@ -155,7 +154,6 @@ private:
     Texture2D climbTextures[2] = {};
     bool hasHurt = false;
     bool hasClimb = false;
-    float hurtTimer = 0.0f;
 
     bool loadOptionalPair(const char* pose, Texture2D (&out)[2]);
 

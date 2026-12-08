@@ -155,10 +155,8 @@ void Player::init(entt::registry &registry, float x, float y, float width, float
     registry.emplace<Bounds>(entity, Bounds{{x, y, width, height}});
     keys = k;
     color = c;
-    alive = true;
-    health = MAX_HEALTH;
-    invulnerableTimer = 0.0f;
-    hurtTimer = 0.0f;
+    registry.emplace<Health>(entity, Health{MAX_HEALTH, MAX_HEALTH});
+    registry.emplace<PlayerStatus>(entity);
     knockbackVelocityX = 0.0f;
     velocityY = 0.0f;
     grounded = false;
@@ -175,7 +173,7 @@ void Player::init(entt::registry &registry, float x, float y, float width, float
 
 void Player::handleInput()
 {
-    if (!alive) return;
+    if (!statusRef().alive) return;
 
     inputDirectionX = 0.0f;
     inputDirectionY = 0.0f;
@@ -199,16 +197,17 @@ void Player::handleInput()
 void Player::update(float deltaTime, const Level& level, int screenWidth)
 {
     Rectangle &bounds = boundsRef();
-    if (!alive) return;
+    PlayerStatus &status = statusRef();
+    if (!status.alive) return;
 
     animationTime += deltaTime;
 
-    if(invulnerableTimer > 0.0f){
-        invulnerableTimer -= deltaTime;
+    if(status.invulnerableTimer > 0.0f){
+        status.invulnerableTimer -= deltaTime;
     }
 
-    if (hurtTimer > 0.0f) {
-        hurtTimer -= deltaTime;
+    if (status.hurtTimer > 0.0f) {
+        status.hurtTimer -= deltaTime;
     }
 
     if (ropeDetachTimer > 0.0f) {
@@ -290,7 +289,7 @@ void Player::update(float deltaTime, const Level& level, int screenWidth)
 void Player::checkRopeAttachment(const std::vector<Rope>& ropes)
 {
     Rectangle &bounds = boundsRef();
-    if (state == PlayerState::CLIMBING || !alive) return;
+    if (state == PlayerState::CLIMBING || !statusRef().alive) return;
     if (ropeDetachTimer > 0.0f) return;
 
     Vector2 center = getCenter();
@@ -378,6 +377,7 @@ Player::AnimationSelection Player::getAnimationSelection() const
             : 0;
         return {&climbTextures[i], AnimationPose::Idle, false};
     }
+    const float hurtTimer = statusRef().hurtTimer;
     if (state != PlayerState::CLIMBING && hurtTimer > 0.0f && hasHurt) {
         // primera mitad: golpe; segunda mitad: mareado
         return {&hurtTextures[hurtTimer > HURT_TIME * 0.5f ? 0 : 1],
@@ -592,9 +592,10 @@ Player::WeaponRenderData Player::getWeaponRenderData(
 void Player::render(const WeaponVisualConfig* weaponVisual) const
 {
     const Rectangle &bounds = boundsRef();
-    if (!alive) return;
+    const PlayerStatus &status = statusRef();
+    if (!status.alive) return;
     if (isInvulnerable()) {
-        const int blink = static_cast<int>(invulnerableTimer * 10.0f);
+        const int blink = static_cast<int>(status.invulnerableTimer * 10.0f);
         if (blink % 2 == 0) return;
     }
 
@@ -722,7 +723,7 @@ Vector2 Player::getAttachedWeaponDirection(
 bool Player::hasFallenOff(int screenHeight) const
 {
     const Rectangle &bounds = boundsRef();
-    return alive && bounds.y > screenHeight;
+    return statusRef().alive && bounds.y > screenHeight;
 }
 
 void Player::bounceOnEnemy(float enemyTopY, bool extraJumpImpulse) {
@@ -738,7 +739,10 @@ void Player::bounceOnEnemy(float enemyTopY, bool extraJumpImpulse) {
 
 bool Player::takeDamage(int amount, float fromX){
 
-    if(!alive){
+    PlayerStatus &status = statusRef();
+    Health &life = healthRef();
+
+    if(!status.alive){
         return false;
     }
 
@@ -746,16 +750,16 @@ bool Player::takeDamage(int amount, float fromX){
         return false;
     }
 
-    health -= amount;
+    life.current -= amount;
 
-    if(health <= 0){
-        health = 0;
-        alive = false;
+    if(life.current <= 0){
+        life.current = 0;
+        status.alive = false;
         return true;
     }
-    
-    invulnerableTimer = INVULNERABLE_TIME;
-    hurtTimer = HURT_TIME;
+
+    status.invulnerableTimer = INVULNERABLE_TIME;
+    status.hurtTimer = HURT_TIME;
 
     if(getCenter().x < fromX){
         knockbackVelocityX = -KNOCKBACK_SPEED;
