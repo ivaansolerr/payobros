@@ -661,47 +661,13 @@ void PlayState::render() {
   // UI
   if (!gameOver) {
 
-    hudSystem.Render(registry, player1, player2, numPlayers, screenWidth);
-
-    DrawText(TextFormat("NIVEL %d", currentLevel), screenWidth / 2 - 45, 10, 20, DARKBLUE);
-
-    const char *controls =
-        numPlayers == 1
-            ? "A/D: Moverse | ESPACIO: Saltar | Click: Atacar | 1: Recta | "
-              "2: Rebotadora | 3: Cuchillo | R: Recargar | M: Men\u00fa"
-            : "P1 (Rojo): A/D/Espacio + Click | P2 (Azul): Flechas | 1: Recta "
-              "| 2: Rebotadora | 3: Cuchillo | R: Recargar | M: Men\u00fa";
-    DrawText(controls, 10, 10, 14, DARKGRAY);
-
-    // Arma equipada: el cuchillo no tiene munici\u00f3n
-    if (currentWeapon == WeaponType::Knife) {
-      DrawText("Cuchillo | Cuerpo a cuerpo", 10, 30, 16, DARKGRAY);
-    } else {
-      const char *weaponName = "Recta";
-      if (currentWeapon == WeaponType::Bouncing) {
-        weaponName = "Rebotadora";
-      }
-
-      DrawText(
-          TextFormat("%s | Municion: %d/%d%s",
-                     weaponName,
-                     selectedWeapon->getAmmoInMagazine(),
-                     selectedWeapon->getMagazineCapacity(),
-                     selectedWeapon->isReloading() ? " | Recargando..." : ""),
-          10, 30, 16, DARKGRAY);
-    }
-
-    // Comprobar si todos los enemigos han sido derrotados
-    bool anyEnemyAlive = false;
-    for (auto enemy : registry.view<EnemyTag>()) {
-      (void)enemy;
-      anyEnemyAlive = true;
-      break;
-    }
-
-    if (!anyEnemyAlive && enemiesSpawned > 0) {
-      DrawText("\u00a1ENEMIGOS DERROTADOS!", screenWidth / 2 - 140, 40, 20,
-               DARKGREEN);
-    }
+    HudWeaponInfo weaponInfo;
+    weaponInfo.melee = currentWeapon == WeaponType::Knife;
+    weaponInfo.name = currentWeapon == WeaponType::Bouncing ? "Rebotadora" : "Recta";
+    weaponInfo.ammo = selectedWeapon->getAmmoInMagazine();
+    weaponInfo.magazineCapacity = selectedWeapon->getMagazineCapacity();
+    weaponInfo.reloading = selectedWeapon->isReloading();
+    hudSystem.Render(registry, player1, player2, numPlayers, screenWidth, currentLevel,
+                     enemiesSpawned, weaponInfo);
   }
 }
