@@ -35,10 +35,12 @@ static void drawHealth(int x, int y, int health, int maxHealth,Color color){
 PlayState::PlayState(int numPlayers, int level)
     : physicsWorld({0.0f, 9.8f}), numPlayers(numPlayers), currentLevel(level) {
   WeaponSystem::ConnectCleanup(registry);
+  PlayerRenderSystem::ConnectCleanup(registry);
 }
 
 PlayState::~PlayState()
 {
+  registry.clear();
   level.unload();
   if (background.id != 0) {
     UnloadTexture(background);
@@ -374,12 +376,10 @@ void PlayState::handleInput() {
       } else {
         const WeaponVisualConfig* weaponVisual =
             getWeaponVisual(currentWeapon);
-        const Vector2 weaponOrigin = weaponVisual != nullptr
-            ? player1.getAttachedWeaponOrigin(*weaponVisual)
-            : player1.getWeaponOrigin();
-        const Vector2 weaponDirection = weaponVisual != nullptr
-            ? player1.getAttachedWeaponDirection(*weaponVisual)
-            : player1.getFacingDirection();
+        const Vector2 weaponOrigin = PlayerRenderSystem::WeaponOrigin(
+            registry, player1.getEntity(), weaponVisual);
+        const Vector2 weaponDirection = PlayerRenderSystem::WeaponDirection(
+            registry, player1.getEntity(), weaponVisual);
         selectedWeapon->handleInput(weaponOrigin,
                                     weaponDirection, registry, physicsWorld);
       }
@@ -404,6 +404,7 @@ void PlayState::update(float deltaTime) {
     }
 
     climbSystem.Update(registry, deltaTime);
+    playerRenderSystem.Update(registry, deltaTime);
 
     if (player1.hasFallenOff(mapHeightPx)) {
       player1.kill();
@@ -617,15 +618,14 @@ void PlayState::render() {
 
   enemySystem.Render(registry);
 
-  player1.render(getWeaponVisual(currentWeapon));
+  playerRenderSystem.Render(registry, player1.getEntity(), getWeaponVisual(currentWeapon));
   if (numPlayers >= 2) {
-    player2.render();
+    playerRenderSystem.Render(registry, player2.getEntity(), nullptr);
   }
 
   // Sistemas ECS de dibujo (dentro de BeginMode2D)
   weaponSystem.Render(registry);
   renderSystem.Render(registry);
-  playerRenderSystem.Render(registry);
 
 
   if (player1.isAlive()) {

@@ -4,7 +4,6 @@
 #include <entt/entt.hpp>
 #include "ecs/components/Components.hpp"
 #include "ecs/components/PlayerComponents.hpp"
-#include "AnimationPose.hpp"
 #include "Rope.hpp"
 #include "WeaponAttachment.hpp"
 
@@ -18,7 +17,6 @@ enum class PlayerState {
 class Player {
 public:
     Player() = default;
-    ~Player();
 
     Player(const Player&) = delete;
     Player& operator=(const Player&) = delete;
@@ -26,19 +24,13 @@ public:
     void init(entt::registry &registry, float x, float y, float width, float height,
               PlayerKeys keys, Color color);
 
-    // platformY -> la Y de la plataforma sobre la que está el jugador (-1 si no hay)
-    // screenWidth ->  ancho de la pantalla (cacheado una vez por frame en PlayState)
     void update(float deltaTime);
-    void render(const WeaponVisualConfig* weaponVisual = nullptr) const;
+
+    entt::entity getEntity() const { return entity; }
 
     Rectangle getBounds() const { return boundsRef(); }
     Vector2 getCenter() const;
     Vector2 getFacingDirection() const { return {inputRef().facingX, 0.0f}; }
-    Vector2 getWeaponOrigin() const;
-    Vector2 getAttachedWeaponOrigin(
-        const WeaponVisualConfig& weaponVisual) const;
-    Vector2 getAttachedWeaponDirection(
-        const WeaponVisualConfig& weaponVisual) const;
 
     bool isAlive() const { return statusRef().alive; }
     void kill() { statusRef().alive = false; }
@@ -61,34 +53,8 @@ private:
     static constexpr int MAX_HEALTH = 3;
     static constexpr float INVULNERABLE_TIME = 1.0f;
     // Empuje al recibir daño
-    static constexpr float KNOCKBACK_SPEED = 200.0f;  
+    static constexpr float KNOCKBACK_SPEED = 200.0f;
     static constexpr float KNOCKBACK_JUMP = -150.0f;
-
-    enum AnimationFrame {
-        IDLE,
-        WALK_1,
-        WALK_2,
-        JUMP,
-        FALL,
-        ANIMATION_FRAME_COUNT
-    };
-
-    struct AnimationSelection {
-        const Texture2D* texture;
-        AnimationPose pose;
-        bool holdsWeapon;  // false en escalada y daño: no se dibuja el arma
-    };
-
-    struct WeaponRenderData {
-        Rectangle weaponSource;
-        Rectangle weaponDestination;
-        Rectangle handSource;
-        Rectangle handDestination;
-        Vector2 muzzlePosition;
-        Vector2 muzzleDirection;
-        float rotationDegrees;
-        bool hasHandOverlay;
-    };
 
     entt::registry *registry = nullptr;
     entt::entity entity = entt::null;
@@ -97,36 +63,4 @@ private:
     PlayerStatus &statusRef() const { return registry->get<PlayerStatus>(entity); }
     PlayerInput &inputRef() const { return registry->get<PlayerInput>(entity); }
     PlayerBody &bodyRef() const { return registry->get<PlayerBody>(entity); }
-
-    Color color = RED;
-    Texture2D animationTextures[ANIMATION_FRAME_COUNT] = {};
-    float animationTime = 0.0f;
-
-    // Ciclo de carrera opcional (<prefix>_run1..4.png). Si la skin no lo trae
-    // completo se usa la alternancia WALK_1 / WALK_2.
-    static constexpr int RUN_FRAME_COUNT = 4;
-    static constexpr float RUN_FRAME_TIME = 0.15f;
-    static constexpr float WALK_FRAME_TIME = 0.12f;
-    Texture2D runTextures[RUN_FRAME_COUNT] = {};
-    bool hasRunCycle = false;
-
-    //Animación de daño y de escalada
-    static constexpr float HURT_TIME = 0.5f;
-    static constexpr float CLIMB_FRAME_TIME = 0.15f;
-    static constexpr float SPRITE_BASE_HEIGHT = 110.0f;
-
-    Texture2D hurtTextures[2] = {};
-    Texture2D climbTextures[2] = {};
-    bool hasHurt = false;
-    bool hasClimb = false;
-
-    bool loadOptionalPair(const char* pose, Texture2D (&out)[2]);
-
-    AnimationSelection getAnimationSelection() const;
-    WeaponRenderData getWeaponRenderData(
-        const WeaponVisualConfig& weaponVisual,
-        const AnimationSelection& animation) const;
-
-    void loadAnimationTextures();
-    void unloadAnimationTextures();
 };
