@@ -243,6 +243,12 @@ void PlayState::init() {
     }
   }
 
+  for (const AmmoBox &box : level.getAmmoBoxes()) {
+    auto entity = registry.create();
+    registry.emplace<Bounds>(entity, Bounds{box.bounds});
+    registry.emplace<AmmoPickup>(entity, AmmoPickup{box.type, box.gid});
+  }
+
   straightWeaponConfig = {};
   straightWeaponConfig.magazineCapacity = 20;
   straightWeaponConfig.projectile.sprite = &oliveBulletTexture;
