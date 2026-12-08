@@ -6,10 +6,11 @@ void PlayerSystem::Update(entt::registry &registry, float deltaTime, const Level
                           int screenWidth) {
   using namespace PlayerPhysics;
 
-  registry.view<Bounds, PlayerBody, const PlayerInput, const PlayerStatus>().each(
+  registry.view<Bounds, PlayerBody, const PlayerInput, const PlayerStatus>(
+      entt::exclude<Climbing>).each(
       [&](Bounds &boundsComponent, PlayerBody &body, const PlayerInput &input,
           const PlayerStatus &status) {
-        if (!status.alive || body.climbing) return;
+        if (!status.alive) return;
 
         Rectangle &bounds = boundsComponent.rect;
 

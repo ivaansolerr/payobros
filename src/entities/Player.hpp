@@ -55,20 +55,15 @@ public:
     void bounceOnEnemy(float enemyTopY, bool extraJumpImpulse = true);
 
     PlayerState getState() const { return isClimbing() ? PlayerState::CLIMBING : PlayerState::NORMAL; }
-    bool isClimbing() const { return bodyRef().climbing; }
-    void checkRopeAttachment(const std::vector<Rope>& ropes);
+    bool isClimbing() const { return registry->all_of<Climbing>(entity); }
 
 private:
     static constexpr int MAX_HEALTH = 3;
     static constexpr float INVULNERABLE_TIME = 1.0f;
     // Empuje al recibir daño
     static constexpr float KNOCKBACK_SPEED = 200.0f;  
-    static constexpr float KNOCKBACK_JUMP = -150.0f;  
-    // Mecánicas de cuerda
-    static constexpr float CLIMB_SPEED = 140.0f;
-    static constexpr float ROPE_SLIDE_SPEED = 65.0f; // Velocidad de caída/deslizamiento al no pulsar nada
-    static constexpr float ROPE_DETACH_COOLDOWN = 0.25f; // Margen de tiempo para alejarse de la cuerda sin reengancharse
-    
+    static constexpr float KNOCKBACK_JUMP = -150.0f;
+
     enum AnimationFrame {
         IDLE,
         WALK_1,
@@ -115,11 +110,6 @@ private:
     Texture2D runTextures[RUN_FRAME_COUNT] = {};
     bool hasRunCycle = false;
 
-    // Estado y mecánicas de cuerda
-    const Rope* attachedRope = nullptr;
-    float climbProgress = 0.0f;
-    float ropeDetachTimer = 0.0f;
-
     //Animación de daño y de escalada
     static constexpr float HURT_TIME = 0.5f;
     static constexpr float CLIMB_FRAME_TIME = 0.15f;
@@ -132,7 +122,6 @@ private:
 
     bool loadOptionalPair(const char* pose, Texture2D (&out)[2]);
 
-    void updateClimbing(float deltaTime);
     AnimationSelection getAnimationSelection() const;
     WeaponRenderData getWeaponRenderData(
         const WeaponVisualConfig& weaponVisual,

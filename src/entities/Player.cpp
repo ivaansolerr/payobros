@@ -7,7 +7,6 @@
 #include <string>
 
 using PlayerPhysics::JUMP_FORCE;
-using PlayerPhysics::MOVE_SPEED;
 
 namespace {
 constexpr const char* ANIMATION_POSES[] = {
@@ -24,37 +23,6 @@ Texture2D loadCharacterTexture(const std::string& path)
     return texture;
 }
 
-// Distancia euclídea mínima entre un punto y un segmento de línea
-float pointToSegmentDistance(Vector2 p, Vector2 a, Vector2 b) {
-    float dx = b.x - a.x;
-    float dy = b.y - a.y;
-    float l2 = dx * dx + dy * dy;
-    if (l2 == 0.0f) {
-        float px = p.x - a.x;
-        float py = p.y - a.y;
-        return std::sqrt(px * px + py * py);
-    }
-    float t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2;
-    if (t < 0.0f) t = 0.0f;
-    else if (t > 1.0f) t = 1.0f;
-    float projX = a.x + t * dx;
-    float projY = a.y + t * dy;
-    float diffX = p.x - projX;
-    float diffY = p.y - projY;
-    return std::sqrt(diffX * diffX + diffY * diffY);
-}
-
-// Proyección de un punto sobre el segmento de la cuerda (0.0 = top, 1.0 = bottom)
-float calculateProgressAlongRope(Vector2 p, const Rope& rope) {
-    float dx = rope.bottomPoint.x - rope.topPoint.x;
-    float dy = rope.bottomPoint.y - rope.topPoint.y;
-    float l2 = dx * dx + dy * dy;
-    if (l2 == 0.0f) return 0.0f;
-    float t = ((p.x - rope.topPoint.x) * dx + (p.y - rope.topPoint.y) * dy) / l2;
-    if (t < 0.0f) t = 0.0f;
-    else if (t > 1.0f) t = 1.0f;
-    return t;
-}
 }
 
 Player::~Player()
@@ -163,9 +131,6 @@ void Player::init(entt::registry &registry, float x, float y, float width, float
     registry.emplace<PlayerInput>(entity);
     registry.emplace<PlayerBody>(entity);
     animationTime = 0.0f;
-    attachedRope = nullptr;
-    climbProgress = 0.0f;
-    ropeDetachTimer = 0.0f;
 }
 
 void Player::update(float deltaTime)
@@ -183,101 +148,9 @@ void Player::update(float deltaTime)
         status.hurtTimer -= deltaTime;
     }
 
-    if (ropeDetachTimer > 0.0f) {
-        ropeDetachTimer -= deltaTime;
+    if (status.ropeDetachTimer > 0.0f) {
+        status.ropeDetachTimer -= deltaTime;
     }
-
-    // En la cuerda se actualiza el trepado; el resto de la física la hace PlayerSystem
-    if (isClimbing()) {
-        updateClimbing(deltaTime);
-    }
-}
-
-void Player::checkRopeAttachment(const std::vector<Rope>& ropes)
-{
-    Rectangle &bounds = boundsRef();
-    PlayerBody &body = bodyRef();
-    if (body.climbing || !statusRef().alive) return;
-    if (ropeDetachTimer > 0.0f) return;
-
-    Vector2 center = getCenter();
-    for (const auto& rope : ropes) {
-        float dist = pointToSegmentDistance(center, rope.topPoint, rope.bottomPoint);
-        // Si el cuerpo del jugador toca la cuerda (adhesión automática al entrar en contacto)
-        if (dist <= bounds.width * 0.5f + 4.0f) {
-            body.climbing = true;
-            attachedRope = &rope;
-            climbProgress = calculateProgressAlongRope(center, rope);
-
-            // Centrar al jugador en la cuerda
-            bounds.x = rope.topPoint.x + (rope.bottomPoint.x - rope.topPoint.x) * climbProgress - bounds.width / 2.0f;
-            bounds.y = rope.topPoint.y + (rope.bottomPoint.y - rope.topPoint.y) * climbProgress - bounds.height / 2.0f;
-
-            body.velocityY = 0.0f;
-            body.knockbackX = 0.0f;
-            body.grounded = false;
-            break;
-        }
-    }
-}
-
-void Player::updateClimbing(float deltaTime)
-{
-    Rectangle &bounds = boundsRef();
-    const PlayerInput &input = inputRef();
-    const bool jumpRequested = input.jumpRequested;
-    const float inputDirectionX = input.dirX;
-    const float inputDirectionY = input.dirY;
-    const float facingDirectionX = input.facingX;
-    PlayerBody &body = bodyRef();
-    if (!body.climbing || attachedRope == nullptr) return;
-
-    const Rope& rope = *attachedRope;
-
-    // Saltar fuera de la cuerda
-    if (jumpRequested) {
-        body.climbing = false;
-        attachedRope = nullptr;
-        ropeDetachTimer = ROPE_DETACH_COOLDOWN;
-        body.velocityY = JUMP_FORCE * 0.85f;
-        float dirX = (inputDirectionX != 0.0f) ? inputDirectionX : (facingDirectionX * 0.5f);
-        body.knockbackX = dirX * MOVE_SPEED * 0.85f;
-        body.grounded = false;
-        return;
-    }
-
-    // Movimiento  sobre la cuerda
-    if (rope.length > 0.0f) {
-        if (inputDirectionY > 0.0f) {
-            // Subir activamente
-            climbProgress -= (CLIMB_SPEED * deltaTime) / rope.length;
-        } else if (inputDirectionY < 0.0f) {
-            // Bajar activamente
-            climbProgress += (CLIMB_SPEED * deltaTime) / rope.length;
-        } else {
-            // Deslizamiento pasivo: cae poco a poco si no pulsa nada
-            climbProgress += (ROPE_SLIDE_SPEED * deltaTime) / rope.length;
-        }
-    }
-
-    // extremos de la cuerda
-    if (climbProgress < 0.0f) {
-        climbProgress = 0.0f;
-    } else if (climbProgress >= 1.0f) {
-        body.climbing = false;
-        attachedRope = nullptr;
-        ropeDetachTimer = 0.3f;
-        body.velocityY = ROPE_SLIDE_SPEED;
-        body.grounded = false;
-        return;
-    }
-
-    // Interpolar posición exacta sobre la cuerda
-    bounds.x = rope.topPoint.x + (rope.bottomPoint.x - rope.topPoint.x) * climbProgress - bounds.width / 2.0f;
-    bounds.y = rope.topPoint.y + (rope.bottomPoint.y - rope.topPoint.y) * climbProgress - bounds.height / 2.0f;
-
-    body.velocityY = 0.0f;
-    body.grounded = false;
 }
 
 Player::AnimationSelection Player::getAnimationSelection() const
@@ -287,7 +160,7 @@ Player::AnimationSelection Player::getAnimationSelection() const
     const PlayerBody &body = bodyRef();
     // Escalada y daño tienen fotogramas propios (fuera de AnimationPose) y no
     // llevan arma: las manos están en la cuerda o lanzadas hacia fuera.
-    if (body.climbing && hasClimb) {
+    if (isClimbing() && hasClimb) {
         // trepando: alterna manos; quieto en la cuerda: primera pose
         const int i = (inputDirectionY != 0.0f)
             ? static_cast<int>(animationTime / CLIMB_FRAME_TIME) % 2
@@ -295,14 +168,14 @@ Player::AnimationSelection Player::getAnimationSelection() const
         return {&climbTextures[i], AnimationPose::Idle, false};
     }
     const float hurtTimer = statusRef().hurtTimer;
-    if (!body.climbing && hurtTimer > 0.0f && hasHurt) {
+    if (!isClimbing() && hurtTimer > 0.0f && hasHurt) {
         // primera mitad: golpe; segunda mitad: mareado
         return {&hurtTextures[hurtTimer > HURT_TIME * 0.5f ? 0 : 1],
                 AnimationPose::Idle, false};
     }
 
     AnimationPose pose = AnimationPose::Idle;
-    if (body.climbing) {
+    if (isClimbing()) {
         if (inputDirectionY == 0.0f) {
             pose = AnimationPose::Jump;
         } else {

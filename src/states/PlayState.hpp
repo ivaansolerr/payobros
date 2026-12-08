@@ -4,6 +4,7 @@
 #include "entities/Rope.hpp"
 #include "objects/weapons/Weapon.hpp"
 #include "levels/Level.hpp"
+#include "ecs/systems/ClimbSystem.hpp"
 #include "ecs/systems/CollisionSystem.hpp"
 #include "ecs/systems/EnemySystem.hpp"
 #include "ecs/systems/PlayerInputSystem.hpp"
@@ -49,6 +50,7 @@ private:
     EnemySystem enemySystem;
     PlayerSystem playerSystem;
     PlayerInputSystem playerInputSystem;
+    ClimbSystem climbSystem;
     WeaponSystem weaponSystem;
     CollisionSystem collisionSystem;
     RenderSystem renderSystem;
@@ -61,7 +63,6 @@ private:
     Player player1;
     Player player2;
     int enemiesSpawned = 0;
-    vector<Rope> ropes;
     Weapon weapon1;
     Weapon weapon2;
     Weapon enemyWeapon;

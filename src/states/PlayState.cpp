@@ -205,25 +205,28 @@ void PlayState::init() {
     player2.init(registry, ps.x + 45.0f, ps.y, ps.width, ps.height, keys2, BLUE);
   }
 
-  ropes.clear();
+  auto addRope = [&](int id, Vector2 top, Vector2 bottom) {
+    registry.emplace<Rope>(registry.create(), Rope(id, top, bottom));
+  };
+
   // Cuerdas según el nivel
   if (currentLevel == 2) {
-    ropes.push_back(Rope(1, {368.0f, 180.0f}, {368.0f, 440.0f}));
-    ropes.push_back(Rope(2, {976.0f, 180.0f}, {976.0f, 440.0f}));
-    ropes.push_back(Rope(3, {1904.0f, 180.0f}, {1904.0f, 440.0f}));
+    addRope(1, {368.0f, 180.0f}, {368.0f, 440.0f});
+    addRope(2, {976.0f, 180.0f}, {976.0f, 440.0f});
+    addRope(3, {1904.0f, 180.0f}, {1904.0f, 440.0f});
   } else if (currentLevel == 3) {
-    ropes.push_back(Rope(1, {368.0f, 180.0f}, {368.0f, 440.0f}));
-    ropes.push_back(Rope(2, {1232.0f, 180.0f}, {1232.0f, 440.0f}));
-    ropes.push_back(Rope(3, {1920.0f, 160.0f}, {1920.0f, 440.0f}));
-    ropes.push_back(Rope(4, {2224.0f, 180.0f}, {2224.0f, 440.0f}));
+    addRope(1, {368.0f, 180.0f}, {368.0f, 440.0f});
+    addRope(2, {1232.0f, 180.0f}, {1232.0f, 440.0f});
+    addRope(3, {1920.0f, 160.0f}, {1920.0f, 440.0f});
+    addRope(4, {2224.0f, 180.0f}, {2224.0f, 440.0f});
   } else {
     // Mundo 1: utensilios colgados de barras de la pared (ver world1_map.py).
     // Sobre las encimeras el extremo inferior queda en y <= 230 para no
     // engancharse al pasar andando (el centro del jugador va por y = 256).
-    ropes.push_back(Rope(1, {1104.0f, 96.0f}, {1104.0f, 260.0f}));  // hueco 32-36
-    ropes.push_back(Rope(2, {1296.0f, 96.0f}, {1296.0f, 230.0f}));  // sube a la tabla
-    ropes.push_back(Rope(3, {2000.0f, 64.0f}, {2000.0f, 230.0f}));  // sube a la nevera
-    ropes.push_back(Rope(4, {2832.0f, 64.0f}, {2832.0f, 230.0f}));  // tabla alta
+    addRope(1, {1104.0f, 96.0f}, {1104.0f, 260.0f});  // hueco 32-36
+    addRope(2, {1296.0f, 96.0f}, {1296.0f, 230.0f});  // sube a la tabla
+    addRope(3, {2000.0f, 64.0f}, {2000.0f, 230.0f});  // sube a la nevera
+    addRope(4, {2832.0f, 64.0f}, {2832.0f, 230.0f});  // tabla alta
   }
 
   enemiesSpawned = 0;
@@ -390,29 +393,23 @@ void PlayState::update(float deltaTime) {
   if (!gameOver) {
     const float mapWidth = level.getWidth();
     const float mapHeightPx = level.getHeight();
-    if (player1.isAlive()) {
-      player1.checkRopeAttachment(ropes);
-    }
-    if (numPlayers >= 2 && player2.isAlive()) {
-      player2.checkRopeAttachment(ropes);
-    }
-
+    climbSystem.Attach(registry);
     playerSystem.Update(registry, deltaTime, level, static_cast<int>(mapWidth));
 
     if (player1.isAlive()) {
       player1.update(deltaTime);
-
-      if (player1.hasFallenOff(mapHeightPx)) {
-        player1.kill();
-      }
     }
-
     if (numPlayers >= 2 && player2.isAlive()) {
       player2.update(deltaTime);
+    }
 
-      if (player2.hasFallenOff(mapHeightPx)) {
-        player2.kill();
-      }
+    climbSystem.Update(registry, deltaTime);
+
+    if (player1.hasFallenOff(mapHeightPx)) {
+      player1.kill();
+    }
+    if (numPlayers >= 2 && player2.hasFallenOff(mapHeightPx)) {
+      player2.kill();
     }
 
     // Colisión de los jugadores contra los enemigos (pisar para matar / colisión lateral)
@@ -614,8 +611,8 @@ void PlayState::render() {
   weaponSystem.RenderPickups(registry, level);
 
   // Cuerdas (utensilios colgados)
-  for (const auto &rope : ropes) {
-    drawRope(rope);
+  for (auto ropeEntity : registry.view<Rope>()) {
+    drawRope(registry.get<Rope>(ropeEntity));
   }
 
   enemySystem.Render(registry);

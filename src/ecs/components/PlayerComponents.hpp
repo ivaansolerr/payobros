@@ -1,9 +1,12 @@
 #pragma once
 
+#include "entities/Rope.hpp"
+
 struct PlayerStatus {
   bool alive = true;
   float invulnerableTimer = 0.0f;
   float hurtTimer = 0.0f;
+  float ropeDetachTimer = 0.0f;  // margen para alejarse de una cuerda sin reengancharse
 };
 
 struct PlayerKeys {
@@ -24,14 +27,21 @@ constexpr float MOVE_SPEED = 220.0f;
 constexpr float GRAVITY = 950.0f;
 constexpr float JUMP_FORCE = -420.0f;
 constexpr float KNOCKBACK_DECAY = 900.0f;  // cuanto frena el empuje por segundo
+constexpr float CLIMB_SPEED = 140.0f;
+constexpr float ROPE_SLIDE_SPEED = 65.0f;  // caída al no pulsar nada en la cuerda
+constexpr float ROPE_DETACH_COOLDOWN = 0.25f;
 }
 
-// climbing es provisional: el Paso 6 lo sustituye por el componente Climbing
 struct PlayerBody {
   float velocityY = 0.0f;
   float knockbackX = 0.0f;
   bool grounded = false;
-  bool climbing = false;
+};
+
+// Presente solo mientras el jugador trepa: guarda una copia de la cuerda
+struct Climbing {
+  Rope rope;
+  float progress = 0.0f;  // 0 = extremo superior, 1 = extremo inferior
 };
 
 struct PlayerInput {
