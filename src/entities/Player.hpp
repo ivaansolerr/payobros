@@ -1,6 +1,8 @@
 #pragma once
 #include <raylib.h>
 #include <vector>
+#include <entt/entt.hpp>
+#include "ecs/components/Components.hpp"
 #include "AnimationPose.hpp"
 #include "Rope.hpp"
 #include "WeaponAttachment.hpp"
@@ -29,7 +31,7 @@ public:
     Player(const Player&) = delete;
     Player& operator=(const Player&) = delete;
 
-    void init(float x, float y, float width, float height,
+    void init(entt::registry &registry, float x, float y, float width, float height,
               PlayerKeys keys, Color color);
     void handleInput();
 
@@ -38,7 +40,7 @@ public:
     void update(float deltaTime, const Level& level, int screenWidth);
     void render(const WeaponVisualConfig* weaponVisual = nullptr) const;
 
-    Rectangle getBounds() const { return bounds; }
+    Rectangle getBounds() const { return boundsRef(); }
     Vector2 getCenter() const;
     Vector2 getFacingDirection() const { return {facingDirectionX, 0.0f}; }
     Vector2 getWeaponOrigin() const;
@@ -106,7 +108,10 @@ private:
         bool hasHandOverlay;
     };
 
-    Rectangle bounds = {0, 0, 0, 0};
+    entt::registry *registry = nullptr;
+    entt::entity entity = entt::null;
+    Rectangle &boundsRef() const { return registry->get<Bounds>(entity).rect; }
+
     PlayerKeys keys = {};
     Color color = RED;
     bool alive = true;

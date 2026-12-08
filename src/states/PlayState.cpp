@@ -197,12 +197,12 @@ void PlayState::init() {
 
   // player 1 rojo
   PlayerKeys keys1 = {KEY_A, KEY_D, KEY_SPACE, -1, KEY_W, KEY_S};
-  player1.init(ps.x, ps.y, ps.width, ps.height, keys1, RED);
+  player1.init(registry, ps.x, ps.y, ps.width, ps.height, keys1, RED);
 
   // player 2 azul 
   if (numPlayers >= 2) {
     PlayerKeys keys2 = {KEY_LEFT, KEY_RIGHT, KEY_UP, -1, KEY_UP, KEY_DOWN};
-    player2.init(ps.x + 45.0f, ps.y, ps.width, ps.height, keys2, BLUE);
+    player2.init(registry, ps.x + 45.0f, ps.y, ps.width, ps.height, keys2, BLUE);
   }
 
   ropes.clear();

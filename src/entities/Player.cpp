@@ -145,11 +145,14 @@ void Player::unloadAnimationTextures()
     hasClimb = false;
 }
 
-void Player::init(float x, float y, float width, float height,
+void Player::init(entt::registry &registry, float x, float y, float width, float height,
                   PlayerKeys k, Color c)
 {
     loadAnimationTextures();
-    bounds = {x, y, width, height};
+    this->registry = &registry;
+    entity = registry.create();
+    registry.emplace<PlayerTag>(entity);
+    registry.emplace<Bounds>(entity, Bounds{{x, y, width, height}});
     keys = k;
     color = c;
     alive = true;
@@ -195,6 +198,7 @@ void Player::handleInput()
 
 void Player::update(float deltaTime, const Level& level, int screenWidth)
 {
+    Rectangle &bounds = boundsRef();
     if (!alive) return;
 
     animationTime += deltaTime;
@@ -285,6 +289,7 @@ void Player::update(float deltaTime, const Level& level, int screenWidth)
 
 void Player::checkRopeAttachment(const std::vector<Rope>& ropes)
 {
+    Rectangle &bounds = boundsRef();
     if (state == PlayerState::CLIMBING || !alive) return;
     if (ropeDetachTimer > 0.0f) return;
 
@@ -311,6 +316,7 @@ void Player::checkRopeAttachment(const std::vector<Rope>& ropes)
 
 void Player::updateClimbing(float deltaTime)
 {
+    Rectangle &bounds = boundsRef();
     if (state != PlayerState::CLIMBING || attachedRope == nullptr) return;
 
     const Rope& rope = *attachedRope;
@@ -438,6 +444,7 @@ Player::WeaponRenderData Player::getWeaponRenderData(
     const WeaponVisualConfig& weaponVisual,
     const AnimationSelection& animation) const
 {
+    const Rectangle &bounds = boundsRef();
     const Texture2D& weaponTexture = weaponVisual.texture;
     const Texture2D& characterTexture = *animation.texture;
     Rectangle handSource = {};
@@ -584,6 +591,7 @@ Player::WeaponRenderData Player::getWeaponRenderData(
 
 void Player::render(const WeaponVisualConfig* weaponVisual) const
 {
+    const Rectangle &bounds = boundsRef();
     if (!alive) return;
     if (isInvulnerable()) {
         const int blink = static_cast<int>(invulnerableTimer * 10.0f);
@@ -670,11 +678,13 @@ void Player::render(const WeaponVisualConfig* weaponVisual) const
 
 Vector2 Player::getCenter() const
 {
+    const Rectangle &bounds = boundsRef();
     return {bounds.x + bounds.width / 2.0f, bounds.y + bounds.height / 2.0f};
 }
 
 Vector2 Player::getWeaponOrigin() const
 {
+    const Rectangle &bounds = boundsRef();
     float muzzleX = facingDirectionX > 0.0f ? bounds.x + bounds.width : bounds.x;
     return {muzzleX, bounds.y + bounds.height / 2.0f};
 }
@@ -711,10 +721,12 @@ Vector2 Player::getAttachedWeaponDirection(
 
 bool Player::hasFallenOff(int screenHeight) const
 {
+    const Rectangle &bounds = boundsRef();
     return alive && bounds.y > screenHeight;
 }
 
 void Player::bounceOnEnemy(float enemyTopY, bool extraJumpImpulse) {
+    Rectangle &bounds = boundsRef();
     bounds.y = enemyTopY - bounds.height;
     if (extraJumpImpulse) {
         velocityY = JUMP_FORCE * 0.75f; // Rebote hacia arriba estilo Mario
