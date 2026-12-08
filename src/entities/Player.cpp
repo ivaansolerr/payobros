@@ -6,6 +6,9 @@
 #include <cmath>
 #include <string>
 
+using PlayerPhysics::JUMP_FORCE;
+using PlayerPhysics::MOVE_SPEED;
+
 namespace {
 constexpr const char* ANIMATION_POSES[] = {
     "idle", "walk1", "walk2", "jump", "fall"
@@ -158,22 +161,16 @@ void Player::init(entt::registry &registry, float x, float y, float width, float
     registry.emplace<PlayerStatus>(entity);
     registry.emplace<PlayerControls>(entity, PlayerControls{k});
     registry.emplace<PlayerInput>(entity);
-    knockbackVelocityX = 0.0f;
-    velocityY = 0.0f;
-    grounded = false;
+    registry.emplace<PlayerBody>(entity);
     animationTime = 0.0f;
-    state = PlayerState::NORMAL;
     attachedRope = nullptr;
     climbProgress = 0.0f;
     ropeDetachTimer = 0.0f;
 }
 
-void Player::update(float deltaTime, const Level& level, int screenWidth)
+void Player::update(float deltaTime)
 {
-    Rectangle &bounds = boundsRef();
     PlayerStatus &status = statusRef();
-    const float inputDirectionX = inputRef().dirX;
-    const bool jumpRequested = inputRef().jumpRequested;
     if (!status.alive) return;
 
     animationTime += deltaTime;
@@ -190,82 +187,17 @@ void Player::update(float deltaTime, const Level& level, int screenWidth)
         ropeDetachTimer -= deltaTime;
     }
 
-    // Si está en la cuerda, actualizamos trepado y evitamos la gravedad/colisión física
-    if (state == PlayerState::CLIMBING) {
+    // En la cuerda se actualiza el trepado; el resto de la física la hace PlayerSystem
+    if (isClimbing()) {
         updateClimbing(deltaTime);
-        return;
-    }
-
-    if(knockbackVelocityX > 0.0f){
-        knockbackVelocityX -= KNOCKBACK_DECAY * deltaTime;
-        if(knockbackVelocityX < 0.0f){
-            knockbackVelocityX = 0.0f;
-        }
-    }else if(knockbackVelocityX < 0.0f){
-        knockbackVelocityX += KNOCKBACK_DECAY * deltaTime;
-        if(knockbackVelocityX > 0.0f){
-            knockbackVelocityX = 0.0f;
-        }
-    }
-
-    // colisión lateral
-    float moveX = (inputDirectionX * MOVE_SPEED + knockbackVelocityX) * deltaTime;
-    bounds.x += moveX;
-
-    // Colisión contra plataformas en el eje X
-    if (const Rectangle* hit = level.checkCollision(bounds)) {
-        if (moveX > 0.0f) {
-            // Moviéndose a la derecha: choca con el lado izquierdo de la pared
-            bounds.x = hit->x - bounds.width;
-        } else if (moveX < 0.0f) {
-            // Moviéndose a la izquierda: choca con el lado derecho de la pared
-            bounds.x = hit->x + hit->width;
-        }
-    }
-
-    // Límites de pantalla en X
-    if (bounds.x < 0) {
-        bounds.x = 0;
-    }
-    if (bounds.x + bounds.width > screenWidth) {
-        bounds.x = screenWidth - bounds.width;
-    }
-
-    // salto y gravity
-    if (jumpRequested && grounded) {
-        velocityY = JUMP_FORCE;
-        grounded = false;
-    }
-
-    velocityY += GRAVITY * deltaTime;
-    bounds.y += velocityY * deltaTime;
-    grounded = false;
-
-    // colisión vertical
-    if (const Rectangle* hit = level.checkCollision(bounds)) {
-        if (velocityY > 0.0f) {
-            // Cayendo: choca con el suelo
-            bounds.y = hit->y - bounds.height;
-            velocityY = 0.0f;
-            grounded = true;
-        } else if (velocityY < 0.0f) {
-            // Subiendo: choca contra un techo
-            bounds.y = hit->y + hit->height;
-            velocityY = 0.0f;
-        }
-    }
-
-    // Techo de pantalla
-    if (bounds.y < 0) {
-        bounds.y = 0;
-        velocityY = 0.0f;
     }
 }
 
 void Player::checkRopeAttachment(const std::vector<Rope>& ropes)
 {
     Rectangle &bounds = boundsRef();
-    if (state == PlayerState::CLIMBING || !statusRef().alive) return;
+    PlayerBody &body = bodyRef();
+    if (body.climbing || !statusRef().alive) return;
     if (ropeDetachTimer > 0.0f) return;
 
     Vector2 center = getCenter();
@@ -273,7 +205,7 @@ void Player::checkRopeAttachment(const std::vector<Rope>& ropes)
         float dist = pointToSegmentDistance(center, rope.topPoint, rope.bottomPoint);
         // Si el cuerpo del jugador toca la cuerda (adhesión automática al entrar en contacto)
         if (dist <= bounds.width * 0.5f + 4.0f) {
-            state = PlayerState::CLIMBING;
+            body.climbing = true;
             attachedRope = &rope;
             climbProgress = calculateProgressAlongRope(center, rope);
 
@@ -281,9 +213,9 @@ void Player::checkRopeAttachment(const std::vector<Rope>& ropes)
             bounds.x = rope.topPoint.x + (rope.bottomPoint.x - rope.topPoint.x) * climbProgress - bounds.width / 2.0f;
             bounds.y = rope.topPoint.y + (rope.bottomPoint.y - rope.topPoint.y) * climbProgress - bounds.height / 2.0f;
 
-            velocityY = 0.0f;
-            knockbackVelocityX = 0.0f;
-            grounded = false;
+            body.velocityY = 0.0f;
+            body.knockbackX = 0.0f;
+            body.grounded = false;
             break;
         }
     }
@@ -297,19 +229,20 @@ void Player::updateClimbing(float deltaTime)
     const float inputDirectionX = input.dirX;
     const float inputDirectionY = input.dirY;
     const float facingDirectionX = input.facingX;
-    if (state != PlayerState::CLIMBING || attachedRope == nullptr) return;
+    PlayerBody &body = bodyRef();
+    if (!body.climbing || attachedRope == nullptr) return;
 
     const Rope& rope = *attachedRope;
 
     // Saltar fuera de la cuerda
     if (jumpRequested) {
-        state = PlayerState::NORMAL;
+        body.climbing = false;
         attachedRope = nullptr;
         ropeDetachTimer = ROPE_DETACH_COOLDOWN;
-        velocityY = JUMP_FORCE * 0.85f;
+        body.velocityY = JUMP_FORCE * 0.85f;
         float dirX = (inputDirectionX != 0.0f) ? inputDirectionX : (facingDirectionX * 0.5f);
-        knockbackVelocityX = dirX * MOVE_SPEED * 0.85f;
-        grounded = false;
+        body.knockbackX = dirX * MOVE_SPEED * 0.85f;
+        body.grounded = false;
         return;
     }
 
@@ -331,11 +264,11 @@ void Player::updateClimbing(float deltaTime)
     if (climbProgress < 0.0f) {
         climbProgress = 0.0f;
     } else if (climbProgress >= 1.0f) {
-        state = PlayerState::NORMAL;
+        body.climbing = false;
         attachedRope = nullptr;
         ropeDetachTimer = 0.3f;
-        velocityY = ROPE_SLIDE_SPEED;
-        grounded = false;
+        body.velocityY = ROPE_SLIDE_SPEED;
+        body.grounded = false;
         return;
     }
 
@@ -343,17 +276,18 @@ void Player::updateClimbing(float deltaTime)
     bounds.x = rope.topPoint.x + (rope.bottomPoint.x - rope.topPoint.x) * climbProgress - bounds.width / 2.0f;
     bounds.y = rope.topPoint.y + (rope.bottomPoint.y - rope.topPoint.y) * climbProgress - bounds.height / 2.0f;
 
-    velocityY = 0.0f;
-    grounded = false;
+    body.velocityY = 0.0f;
+    body.grounded = false;
 }
 
 Player::AnimationSelection Player::getAnimationSelection() const
 {
     const float inputDirectionX = inputRef().dirX;
     const float inputDirectionY = inputRef().dirY;
+    const PlayerBody &body = bodyRef();
     // Escalada y daño tienen fotogramas propios (fuera de AnimationPose) y no
     // llevan arma: las manos están en la cuerda o lanzadas hacia fuera.
-    if (state == PlayerState::CLIMBING && hasClimb) {
+    if (body.climbing && hasClimb) {
         // trepando: alterna manos; quieto en la cuerda: primera pose
         const int i = (inputDirectionY != 0.0f)
             ? static_cast<int>(animationTime / CLIMB_FRAME_TIME) % 2
@@ -361,14 +295,14 @@ Player::AnimationSelection Player::getAnimationSelection() const
         return {&climbTextures[i], AnimationPose::Idle, false};
     }
     const float hurtTimer = statusRef().hurtTimer;
-    if (state != PlayerState::CLIMBING && hurtTimer > 0.0f && hasHurt) {
+    if (!body.climbing && hurtTimer > 0.0f && hasHurt) {
         // primera mitad: golpe; segunda mitad: mareado
         return {&hurtTextures[hurtTimer > HURT_TIME * 0.5f ? 0 : 1],
                 AnimationPose::Idle, false};
     }
 
     AnimationPose pose = AnimationPose::Idle;
-    if (state == PlayerState::CLIMBING) {
+    if (body.climbing) {
         if (inputDirectionY == 0.0f) {
             pose = AnimationPose::Jump;
         } else {
@@ -376,8 +310,8 @@ Player::AnimationSelection Player::getAnimationSelection() const
                        ? AnimationPose::Walk1
                        : AnimationPose::Walk2;
         }
-    } else if (!grounded) {
-        pose = velocityY < 0.0f ? AnimationPose::Jump : AnimationPose::Fall;
+    } else if (!body.grounded) {
+        pose = body.velocityY < 0.0f ? AnimationPose::Jump : AnimationPose::Fall;
     } else if (inputDirectionX != 0.0f) {
         if (hasRunCycle) {
             const int frame = static_cast<int>(animationTime / RUN_FRAME_TIME) %
@@ -634,7 +568,7 @@ void Player::render(const WeaponVisualConfig* weaponVisual) const
             static_cast<float>(texture.height);
         Rectangle source = {0.0f, 0.0f, static_cast<float>(texture.width),
                             static_cast<float>(texture.height)};
-        if (facingDirectionX < 0.0f && state != PlayerState::CLIMBING) {
+        if (facingDirectionX < 0.0f && !isClimbing()) {
             source.x = static_cast<float>(texture.width);
             source.width = -source.width;
         }
@@ -714,12 +648,13 @@ bool Player::hasFallenOff(int screenHeight) const
 
 void Player::bounceOnEnemy(float enemyTopY, bool extraJumpImpulse) {
     Rectangle &bounds = boundsRef();
+    PlayerBody &body = bodyRef();
     bounds.y = enemyTopY - bounds.height;
     if (extraJumpImpulse) {
-        velocityY = JUMP_FORCE * 0.75f; // Rebote hacia arriba estilo Mario
+        body.velocityY = JUMP_FORCE * 0.75f; // Rebote hacia arriba estilo Mario
     } else {
-        velocityY = 0.0f;               // Se queda apoyado como un bloque normal
-        grounded = true;
+        body.velocityY = 0.0f;               // Se queda apoyado como un bloque normal
+        body.grounded = true;
     }
 }
 
@@ -747,14 +682,15 @@ bool Player::takeDamage(int amount, float fromX){
     status.invulnerableTimer = INVULNERABLE_TIME;
     status.hurtTimer = HURT_TIME;
 
+    PlayerBody &body = bodyRef();
     if(getCenter().x < fromX){
-        knockbackVelocityX = -KNOCKBACK_SPEED;
+        body.knockbackX = -KNOCKBACK_SPEED;
     }else{
-        knockbackVelocityX = KNOCKBACK_SPEED;
+        body.knockbackX = KNOCKBACK_SPEED;
     }
 
-    velocityY = KNOCKBACK_JUMP;
-    grounded = false;
+    body.velocityY = KNOCKBACK_JUMP;
+    body.grounded = false;
 
     return true;
 }

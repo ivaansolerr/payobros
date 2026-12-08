@@ -28,7 +28,7 @@ public:
 
     // platformY -> la Y de la plataforma sobre la que está el jugador (-1 si no hay)
     // screenWidth ->  ancho de la pantalla (cacheado una vez por frame en PlayState)
-    void update(float deltaTime, const Level& level, int screenWidth);
+    void update(float deltaTime);
     void render(const WeaponVisualConfig* weaponVisual = nullptr) const;
 
     Rectangle getBounds() const { return boundsRef(); }
@@ -51,23 +51,19 @@ public:
 
     bool hasFallenOff(int screenHeight) const;;
 
-    bool isFalling() const { return velocityY > 0.0f; }
+    bool isFalling() const { return bodyRef().velocityY > 0.0f; }
     void bounceOnEnemy(float enemyTopY, bool extraJumpImpulse = true);
 
-    PlayerState getState() const { return state; }
-    bool isClimbing() const { return state == PlayerState::CLIMBING; }
+    PlayerState getState() const { return isClimbing() ? PlayerState::CLIMBING : PlayerState::NORMAL; }
+    bool isClimbing() const { return bodyRef().climbing; }
     void checkRopeAttachment(const std::vector<Rope>& ropes);
 
 private:
     static constexpr int MAX_HEALTH = 3;
     static constexpr float INVULNERABLE_TIME = 1.0f;
-    static constexpr float MOVE_SPEED = 220.0f;
-    static constexpr float GRAVITY = 950.0f;
-    static constexpr float JUMP_FORCE = -420.0f;
     // Empuje al recibir daño
     static constexpr float KNOCKBACK_SPEED = 200.0f;  
     static constexpr float KNOCKBACK_JUMP = -150.0f;  
-    static constexpr float KNOCKBACK_DECAY = 900.0f;  // cuanto frena el empuje por segundo
     // Mecánicas de cuerda
     static constexpr float CLIMB_SPEED = 140.0f;
     static constexpr float ROPE_SLIDE_SPEED = 65.0f; // Velocidad de caída/deslizamiento al no pulsar nada
@@ -105,6 +101,7 @@ private:
     Health &healthRef() const { return registry->get<Health>(entity); }
     PlayerStatus &statusRef() const { return registry->get<PlayerStatus>(entity); }
     PlayerInput &inputRef() const { return registry->get<PlayerInput>(entity); }
+    PlayerBody &bodyRef() const { return registry->get<PlayerBody>(entity); }
 
     Color color = RED;
     Texture2D animationTextures[ANIMATION_FRAME_COUNT] = {};
@@ -118,13 +115,7 @@ private:
     Texture2D runTextures[RUN_FRAME_COUNT] = {};
     bool hasRunCycle = false;
 
-    float velocityY = 0.0f;
-    bool grounded = false;
-
-    float knockbackVelocityX = 0.0f;
-
     // Estado y mecánicas de cuerda
-    PlayerState state = PlayerState::NORMAL;
     const Rope* attachedRope = nullptr;
     float climbProgress = 0.0f;
     float ropeDetachTimer = 0.0f;

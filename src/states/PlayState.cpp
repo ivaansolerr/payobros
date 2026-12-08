@@ -392,7 +392,15 @@ void PlayState::update(float deltaTime) {
     const float mapHeightPx = level.getHeight();
     if (player1.isAlive()) {
       player1.checkRopeAttachment(ropes);
-      player1.update(deltaTime, level, mapWidth);
+    }
+    if (numPlayers >= 2 && player2.isAlive()) {
+      player2.checkRopeAttachment(ropes);
+    }
+
+    playerSystem.Update(registry, deltaTime, level, static_cast<int>(mapWidth));
+
+    if (player1.isAlive()) {
+      player1.update(deltaTime);
 
       if (player1.hasFallenOff(mapHeightPx)) {
         player1.kill();
@@ -400,8 +408,7 @@ void PlayState::update(float deltaTime) {
     }
 
     if (numPlayers >= 2 && player2.isAlive()) {
-      player2.checkRopeAttachment(ropes);
-      player2.update(deltaTime, level, mapWidth);
+      player2.update(deltaTime);
 
       if (player2.hasFallenOff(mapHeightPx)) {
         player2.kill();
@@ -568,7 +575,6 @@ void PlayState::update(float deltaTime) {
 
     // Sistemas ECS. El ORDEN importa: movimiento -> armas -> colisiones.
     // Cada sistema es de una persona; aquí solo se añade su línea.
-    playerSystem.Update(registry, deltaTime);
     // Objetivos de los enemigos: los jugadores vivos
     std::vector<Vector2> targets;
     if (player1.isAlive()) targets.push_back(player1.getCenter());
