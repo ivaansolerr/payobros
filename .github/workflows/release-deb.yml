@@ -38,6 +38,9 @@ jobs:
             libwayland-dev libxkbcommon-dev
 
       - name: Update debian/changelog version from tag
+        env:
+          DEBFULLNAME: "Ivan Soler"
+          DEBEMAIL: "ivansoler33@gmail.com"
         run: |
           dch --newversion "${{ steps.get_tag.outputs.version }}" --distribution noble "Release ${{ steps.get_tag.outputs.tag }}"
 
