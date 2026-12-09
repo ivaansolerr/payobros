@@ -25,6 +25,7 @@ struct PlayerControls {
 
 namespace PlayerPhysics {
 constexpr float MOVE_SPEED = 220.0f;
+constexpr float HONEY_SLIDE_SPEED = 360.0f;
 constexpr float GRAVITY = 950.0f;
 constexpr float JUMP_FORCE = -420.0f;
 constexpr float KNOCKBACK_DECAY = 900.0f;  // cuanto frena el empuje por segundo
@@ -47,9 +48,11 @@ struct PlayerSkin {
   Texture2D runTextures[PLAYER_RUN_FRAMES] = {};
   Texture2D hurtTextures[2] = {};
   Texture2D climbTextures[2] = {};
+  Texture2D slideTexture = {};
   bool hasRunCycle = false;
   bool hasHurt = false;
   bool hasClimb = false;
+  bool hasSlide = false;
   Color color = RED;  // color del rectángulo si no cargan los sprites
 };
 
@@ -60,7 +63,11 @@ struct PlayerAnimation {
 struct PlayerBody {
   float velocityY = 0.0f;
   float knockbackX = 0.0f;
+  float airSlideVelocityX = 0.0f;
+  float slideDirectionX = 0.0f;
+  float slideSurfaceY = 0.0f;
   bool grounded = false;
+  bool sliding = false;
 };
 
 // Presente solo mientras el jugador trepa: guarda una copia de la cuerda
