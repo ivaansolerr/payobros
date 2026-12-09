@@ -37,12 +37,26 @@ jobs:
             libgl1-mesa-dev libglu1-mesa-dev libxcursor-dev libxinerama-dev \
             libwayland-dev libxkbcommon-dev
 
+      - name: Select Debian package version
+        id: package_version
+        env:
+          RELEASE_VERSION: ${{ steps.get_tag.outputs.version }}
+        run: |
+          CURRENT_VERSION=$(dpkg-parsechangelog --show-field Version)
+          if dpkg --compare-versions "$RELEASE_VERSION" gt "$CURRENT_VERSION"; then
+            PACKAGE_VERSION="$RELEASE_VERSION"
+          else
+            PACKAGE_VERSION="${CURRENT_VERSION}+${RELEASE_VERSION}"
+          fi
+          echo "version=${PACKAGE_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Debian package version: ${PACKAGE_VERSION} (release tag: ${RELEASE_VERSION})"
+
       - name: Update debian/changelog version from tag
         env:
           DEBFULLNAME: "Ivan Soler"
           DEBEMAIL: "ivansoler33@gmail.com"
         run: |
-          dch --newversion "${{ steps.get_tag.outputs.version }}" --distribution noble "Release ${{ steps.get_tag.outputs.tag }}"
+          dch --newversion "${{ steps.package_version.outputs.version }}" --distribution noble "Release ${{ steps.get_tag.outputs.tag }}"
 
       - name: Build .deb package
         run: dpkg-buildpackage -us -uc -b
