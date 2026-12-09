@@ -1,5 +1,6 @@
 #pragma once
 
+#include "entities/CharacterSkin.hpp"
 #include "entities/Rope.hpp"
 #include <raylib.h>
 
@@ -32,6 +33,8 @@ constexpr float KNOCKBACK_DECAY = 900.0f;  // cuanto frena el empuje por segundo
 constexpr float CLIMB_SPEED = 140.0f;
 constexpr float ROPE_SLIDE_SPEED = 65.0f;  // caída al no pulsar nada en la cuerda
 constexpr float ROPE_DETACH_COOLDOWN = 0.25f;
+constexpr float ROPE_GRAB_MARGIN = 20.0f;   // el centro del jugador debe quedar por encima de la punta
+constexpr float ROPE_CENTER_SPEED = 260.0f; // px/s con que el jugador se centra en la cuerda
 constexpr float HURT_TIME = 0.5f;
 constexpr int MAX_HEALTH = 3;
 constexpr float INVULNERABLE_TIME = 1.0f;
@@ -54,6 +57,7 @@ struct PlayerSkin {
   bool hasClimb = false;
   bool hasSlide = false;
   Color color = RED;  // color del rectángulo si no cargan los sprites
+  CharacterSkin character = CharacterSkin::Mayo;  // personaje de este jugador
 };
 
 struct PlayerAnimation {
@@ -74,6 +78,7 @@ struct PlayerBody {
 struct Climbing {
   Rope rope;
   float progress = 0.0f;  // 0 = extremo superior, 1 = extremo inferior
+  float offsetX = 0.0f;   // distancia horizontal al eje al agarrarse; se reduce a 0 poco a poco
 };
 
 struct PlayerInput {

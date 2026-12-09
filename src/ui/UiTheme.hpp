@@ -46,6 +46,15 @@ void drawTextureCentered(const Texture2D& texture, Vector2 center,
 // Etiqueta de papel con celo; icon (opcional) a la izquierda del texto
 void drawTag(Rectangle rec, const char* text, const Texture2D* icon = nullptr);
 
+// Papel de etiqueta sin texto (paneles del HUD), girado `rotation` grados
+void drawPaperTag(Rectangle rec, float rotation);
+
+// Texto con la tipografía del juego alineado a la izquierda en `position`
+void drawText(const char* text, Vector2 position, float fontSize, Color color);
+
+// Ancho del texto con la tipografía del juego
+float textWidth(const char* text, float fontSize);
+
 // Ficha de receta de papel girada `rotation` grados alrededor de su centro
 void drawPaperCard(Rectangle rec, float rotation);
 

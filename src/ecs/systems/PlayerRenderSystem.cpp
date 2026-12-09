@@ -1,3 +1,4 @@
+#include "core/AssetManager.hpp"
 #include "PlayerRenderSystem.hpp"
 #include "ecs/components/Components.hpp"
 #include "entities/AnimationPose.hpp"
@@ -36,7 +37,7 @@ struct WeaponRenderData {
 
 // Los sprites se dibujan algo ampliados: con filtro bilineal no salen dientes de sierra
 Texture2D loadCharacterTexture(const std::string &path) {
-  Texture2D texture = LoadTexture(path.c_str());
+  Texture2D texture = AssetManager::instance().texture(path.c_str());
   if (texture.id != 0) {
     SetTextureFilter(texture, TEXTURE_FILTER_BILINEAR);
   }
@@ -47,7 +48,7 @@ bool loadOptionalPair(const CharacterSkinInfo &skin, const char *pose, Texture2D
   for (int i = 0; i < 2; ++i) {
     const std::string path = std::string("src/assets/characters/") + skin.folder + "/" +
                              skin.prefix + "_" + pose + std::to_string(i + 1) + ".png";
-    if (!FileExists(path.c_str())) return false;  // la skin no tiene esta animación
+    if (!AssetManager::instance().exists(path.c_str())) return false;  // la skin no tiene esta animación
     out[i] = loadCharacterTexture(path);
     if (out[i].id == 0) return false;
   }
@@ -56,7 +57,7 @@ bool loadOptionalPair(const CharacterSkinInfo &skin, const char *pose, Texture2D
 
 void unloadTexture(Texture2D &texture) {
   if (texture.id != 0) {
-    UnloadTexture(texture);
+    AssetManager::release(texture);
     texture = {};
   }
 }
@@ -163,7 +164,7 @@ WeaponRenderData getWeaponRenderData(const entt::registry &registry, entt::entit
 
   if (characterTexture.id != 0) {
     const HandPoseAttachment handAttachment = getHandPoseAttachment(
-        getSelectedCharacterSkin(), animation.pose, facingDirectionX > 0.0f,
+        registry.get<PlayerSkin>(player).character, animation.pose, facingDirectionX > 0.0f,
         static_cast<float>(characterTexture.width),
         static_cast<float>(characterTexture.height));
     handSource = handAttachment.source;
@@ -260,10 +261,11 @@ void PlayerRenderSystem::ConnectCleanup(entt::registry &registry) {
   registry.on_destroy<PlayerSkin>().connect<&unloadSkin>();
 }
 
-PlayerSkin PlayerRenderSystem::LoadSkin(Color color) {
+PlayerSkin PlayerRenderSystem::LoadSkin(Color color, CharacterSkin character) {
   PlayerSkin skin;
   skin.color = color;
-  const CharacterSkinInfo &info = getCharacterSkinInfo(getSelectedCharacterSkin());
+  skin.character = character;
+  const CharacterSkinInfo &info = getCharacterSkinInfo(character);
 
   for (int i = 0; i < PLAYER_ANIMATION_FRAMES; ++i) {
     const std::string path = std::string("src/assets/characters/") + info.folder + "/" +
@@ -279,7 +281,7 @@ PlayerSkin PlayerRenderSystem::LoadSkin(Color color) {
   for (int i = 0; i < PLAYER_RUN_FRAMES; ++i) {
     const std::string path = std::string("src/assets/characters/") + info.folder + "/" +
                              info.prefix + "_run" + std::to_string(i + 1) + ".png";
-    if (!FileExists(path.c_str())) {
+    if (!AssetManager::instance().exists(path.c_str())) {
       skin.hasRunCycle = false;
       break;
     }
@@ -297,7 +299,7 @@ PlayerSkin PlayerRenderSystem::LoadSkin(Color color) {
   skin.hasClimb = loadOptionalPair(info, "climb", skin.climbTextures);
   const std::string slidePath = std::string("src/assets/characters/") + info.folder + "/" +
                                 info.prefix + "_slide.png";
-  if (FileExists(slidePath.c_str())) {
+  if (AssetManager::instance().exists(slidePath.c_str())) {
     skin.slideTexture = loadCharacterTexture(slidePath);
     skin.hasSlide = skin.slideTexture.id != 0;
   }

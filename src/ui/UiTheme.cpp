@@ -1,3 +1,4 @@
+#include "core/AssetManager.hpp"
 #include "UiTheme.hpp"
 #include <algorithm>
 #include <cmath>
@@ -28,7 +29,7 @@ Assets assets;
 Texture2D loadUiTexture(const char* file)
 {
     const char* path = TextFormat("src/assets/ui/%s", file);
-    Texture2D texture = LoadTexture(path);
+    Texture2D texture = AssetManager::instance().texture(path);
     if (texture.id == 0) {
         TraceLog(LOG_ERROR, "UI: no se pudo cargar %s", path);
     } else {
@@ -42,7 +43,7 @@ Texture2D loadUiTexture(const char* file)
 void unloadIfLoaded(Texture2D& texture)
 {
     if (texture.id != 0) {
-        UnloadTexture(texture);
+        AssetManager::release(texture);
         texture = {};
     }
 }
@@ -84,9 +85,8 @@ void load()
             codepoints.push_back(c);
         }
     }
-    assets.font = LoadFontEx("src/assets/ui/fonts/MayoFont.ttf", FONT_BASE_SIZE,
-                             codepoints.data(),
-                             static_cast<int>(codepoints.size()));
+    assets.font = AssetManager::instance().font(
+        "src/assets/ui/fonts/MayoFont.ttf", FONT_BASE_SIZE, codepoints);
     assets.ownsFont = assets.font.texture.id != 0;
     if (assets.ownsFont) {
         GenTextureMipmaps(&assets.font.texture);
@@ -111,7 +111,7 @@ void load()
 void unload()
 {
     if (assets.ownsFont) {
-        UnloadFont(assets.font);
+        AssetManager::release(assets.font);
     }
     assets.font = {};
     assets.ownsFont = false;
@@ -270,6 +270,24 @@ void drawTag(Rectangle rec, const char* text, const Texture2D* icon)
     drawTextCentered(text, {textCenterX, center.y}, 16.0f, BROWN_TEXT,
                      rotation);
     drawTape({rec.x + 6.0f, rec.y + 2.0f}, -8.0f);
+}
+
+void drawPaperTag(Rectangle rec, float rotation)
+{
+    drawShadow(assets.paperTag, rec, rotation);
+    drawTextureCentered(assets.paperTag,
+                        {rec.x + rec.width * 0.5f, rec.y + rec.height * 0.5f},
+                        {rec.width, rec.height}, rotation);
+}
+
+void drawText(const char* text, Vector2 position, float fontSize, Color color)
+{
+    DrawTextEx(assets.font, text, position, fontSize, TEXT_SPACING, color);
+}
+
+float textWidth(const char* text, float fontSize)
+{
+    return measure(text, fontSize).x;
 }
 
 void drawPaperCard(Rectangle rec, float rotation)

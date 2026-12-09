@@ -1,3 +1,4 @@
+#include "core/AssetManager.hpp"
 #include "MenuState.hpp"
 #include "PlayState.hpp"
 #include "SkinSelectState.hpp"
@@ -82,10 +83,10 @@ void MenuState::loadSkinIcons()
                                    CHARACTER_SKINS[i].folder + "/" +
                                    CHARACTER_SKINS[i].prefix;
         std::string path = folder + "_portrait.png";
-        if (!FileExists(path.c_str())) {
+        if (!AssetManager::instance().exists(path.c_str())) {
             path = folder + "_idle.png";
         }
-        skinIcons[i] = LoadTexture(path.c_str());
+        skinIcons[i] = AssetManager::instance().texture(path.c_str());
         if (skinIcons[i].id != 0) {
             GenTextureMipmaps(&skinIcons[i]);
             SetTextureFilter(skinIcons[i], TEXTURE_FILTER_TRILINEAR);
@@ -98,7 +99,7 @@ void MenuState::unloadSkinIcons()
 {
     for (Texture2D& icon : skinIcons) {
         if (icon.id != 0) {
-            UnloadTexture(icon);
+            AssetManager::release(icon);
             icon = {};
         }
     }
@@ -179,7 +180,7 @@ void MenuState::update(float deltaTime)
     } else if (skinsPressed) {
         skinsPressed = false;
         SetMouseCursor(MOUSE_CURSOR_DEFAULT);
-        stateMachine->addState(std::make_unique<SkinSelectState>(), false);
+        stateMachine->addState(std::make_unique<SkinSelectState>(selectedPlayers), false);
     } else if (exitPressed) {
         exitPressed = false;
         SetMouseCursor(MOUSE_CURSOR_DEFAULT);
@@ -241,7 +242,12 @@ void MenuState::render()
     for (std::size_t i = 0; i < CHARACTER_SKIN_COUNT; ++i) {
         if (CHARACTER_SKINS[i].skin == skin) icon = &skinIcons[i];
     }
-    UiTheme::drawTag(skinsTag, getCharacterSkinInfo(skin).name, icon);
+    // Con 2 jugadores se ven las dos skins (el icono es el del jugador 1)
+    const char* skinText = selectedPlayers == 2
+        ? TextFormat("%s / %s", getCharacterSkinInfo(skin).name,
+                     getCharacterSkinInfo(getSelectedCharacterSkin(1)).name)
+        : getCharacterSkinInfo(skin).name;
+    UiTheme::drawTag(skinsTag, skinText, icon);
 
     UiTheme::drawSplatButton(exitButton, "SALIR",
                              exitHovered ? ButtonState::Hover : ButtonState::Normal,

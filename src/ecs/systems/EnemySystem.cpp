@@ -1,3 +1,4 @@
+#include "core/AssetManager.hpp"
 #include "EnemySystem.hpp"
 #include "ecs/components/Components.hpp"
 #include "ecs/components/EnemyComponents.hpp"
@@ -117,7 +118,7 @@ static void loadFrames(Texture2D *textures, const char *const *files, int count,
   for (int i = 0; i < count; ++i) {
     if (textures[i].id != 0) continue;
     const char *path = TextFormat("src/assets/enemies/%s_%s.png", name, files[i]);
-    textures[i] = LoadTexture(path);
+    textures[i] = AssetManager::instance().texture(path);
     if (textures[i].id == 0) {
       TraceLog(LOG_ERROR, "ENEMY: no se pudo cargar %s", path);
     } else {
@@ -130,7 +131,7 @@ static void loadFrames(Texture2D *textures, const char *const *files, int count,
 static void unloadFrames(Texture2D *textures, int count) {
   for (int i = 0; i < count; ++i) {
     if (textures[i].id != 0) {
-      UnloadTexture(textures[i]);
+      AssetManager::release(textures[i]);
       textures[i] = {};
     }
   }

@@ -18,8 +18,22 @@
 #include <raylib.h>
 #include <vector>
 
-// Arma que tiene equipada el jugador 1
+// Tipos de arma de los jugadores
 enum class WeaponType { Straight, Bouncing, Knife };
+
+// Armas de un jugador y sus teclas.
+// 1 jugador: olivas, guisantes y cuchillo (1/2/3). 2 jugadores: J1 olivas y cuchillo (1/2),
+// J2 guisantes y cuchillo (9/0).
+struct PlayerArsenal {
+    entt::entity player = entt::null;
+    entt::entity knife = entt::null;           // cuchillo propio
+    std::vector<WeaponType> slots;             // armas que lleva, en el orden de sus teclas
+    std::vector<int> slotKeys;                 // tecla que equipa cada arma de slots
+    WeaponType current = WeaponType::Straight;
+    int fireKey = -1;                          // tecla de ataque/disparo
+    bool mouseFire = false;                    // el clic izquierdo también ataca
+    int reloadKey = -1;
+};
 
 struct WeaponVisualEntry {
     WeaponType type;
@@ -72,7 +86,8 @@ private:
     entt::entity straightGun = entt::null;   // lanza-olivas
     entt::entity bouncingGun = entt::null;   // lanza-guisantes
     entt::entity enemyGun = entt::null;
-    entt::entity selectedGun = entt::null;
+    PlayerArsenal arsenals[2];
+    int arsenalCount = 0;
     Texture2D oliveBulletTexture = {};  // bala del lanza-olivas
     Texture2D peaBulletTexture = {};    // bala del lanza-guisantes
     Level level;
@@ -114,11 +129,14 @@ private:
     int lastScreenWidth = 0;          // último tamaño de ventana ya aplicado a la cámara
     int lastScreenHeight = 0;
 
-    WeaponType currentWeapon = WeaponType::Straight;
     bool gameOver = false;  // la pantalla de Game Over ya está apilada encima
 
     void updateViewportIfNeeded();  // recalcula zoom y offset solo si la ventana cambió de tamaño
     void clampCamera();             // mantiene la vista dentro del mapa
+
+    entt::entity gunFor(WeaponType type) const;  // null para el cuchillo
+    void setupArsenals();
+    void handleArsenalInput(PlayerArsenal &arsenal);
 
     WeaponVisualConfig* getWeaponVisual(WeaponType type);
     const WeaponVisualConfig* getWeaponVisual(WeaponType type) const;

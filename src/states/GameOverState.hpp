@@ -31,6 +31,6 @@ private:
   bool menuHovered = false;
   bool menuPressed = false;
 
-  Texture2D hurtSprites[2] = {};
+  Texture2D hurtSprites[2][2] = {};  // [jugador][fotograma]
   float elapsed = 0.0f;   // tiempo en pantalla, para las animaciones
 };

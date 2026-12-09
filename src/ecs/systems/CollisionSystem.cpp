@@ -28,28 +28,24 @@ void CollisionSystem::PlayersVsEnemies(entt::registry &registry) {
   }
 }
 
-std::vector<AmmoType> CollisionSystem::CollectAmmo(entt::registry &registry) {
-  std::vector<AmmoType> collected;
+void CollisionSystem::CollectAmmo(entt::registry &registry,
+                                  const std::function<bool(entt::entity, AmmoType)> &take) {
+  std::vector<entt::entity> collected;
 
   for (auto box : registry.view<Bounds, AmmoPickup>()) {
     const Rectangle &bounds = registry.get<Bounds>(box).rect;
-    bool touched = false;
+    const AmmoType type = registry.get<AmmoPickup>(box).type;
 
     for (auto player : registry.view<PlayerTag>()) {
       if (registry.get<PlayerStatus>(player).alive &&
-          CheckCollisionRecs(registry.get<Bounds>(player).rect, bounds)) {
-        touched = true;
+          CheckCollisionRecs(registry.get<Bounds>(player).rect, bounds) && take(player, type)) {
+        collected.push_back(box);
         break;
       }
     }
-
-    if (touched) {
-      collected.push_back(registry.get<AmmoPickup>(box).type);
-      registry.destroy(box);
-    }
   }
 
-  return collected;
+  for (entt::entity box : collected) registry.destroy(box);
 }
 
 void CollisionSystem::MeleeHits(entt::registry &registry) {

@@ -1,4 +1,5 @@
 #include "core/StateMachine.hpp"
+#include "core/AssetManager.hpp"
 #include "states/MenuState.hpp"
 #include "ui/UiTheme.hpp"
 #include <raylib.h>
@@ -50,6 +51,7 @@ int main()
     }
 
     UiTheme::unload();
+    AssetManager::instance().unloadAll();
     CloseWindow();
     return 0;
 }
