@@ -154,9 +154,9 @@ void PlayState::init() {
     // Nivel 1: generado con tools/levels_build.py (payobros-assets).
     // Sobre las encimeras el extremo inferior queda en y <= 230 para no
     // engancharse al pasar andando (el centro del jugador va por y = 256).
-    addRope(1, {1296.0f, 96.0f}, {1296.0f, 260.0f});
+    addRope(1, {1296.0f, 96.0f}, {1296.0f, 236.0f});
     addRope(2, {3152.0f, 64.0f}, {3152.0f, 230.0f});
-    addRope(3, {4144.0f, 96.0f}, {4144.0f, 260.0f});
+    addRope(3, {4144.0f, 96.0f}, {4144.0f, 236.0f});
   }
 
   enemiesSpawned = 0;
