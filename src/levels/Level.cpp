@@ -1,11 +1,18 @@
+#include "core/AssetManager.hpp"
 #include "Level.hpp"
 #include "core/PhysicsUnits.hpp"
+#include <cmath>
 #include <sstream>
+#include <unordered_map>
+#include <unordered_set>
 
 using namespace std;
 
 const int SOLID_GID = 1;
-const int AMMO_BOX_GID = 4;
+const int AMMO_BOX_GID = 4;   // tarro de olivas (en Cocina.tsx, la caja de siempre)
+const int PEA_AMMO_GID = 3;   // tarro de guisantes (solo en Mundo1.tsx; en Cocina.tsx
+                              // el gid 3 es sólido y se queda como plataforma)
+const float AMMO_CRATE_SIZE = 48.0f;  // lado de la caja de munición en píxeles de mundo
 
 static string getAttr(const string& xml, const string& name, size_t tagStart)
 {
@@ -30,9 +37,77 @@ static int getIntAttr(const string& xml, const string& name, size_t tagStart, in
 
 }
 
+static float getFloatAttr(const string& xml, const string& name, size_t tagStart, float fallback)
+{
+    const string value = getAttr(xml, name, tagStart);
+    return value.empty() ? fallback : stof(value);
+}
+
+// Tiles sólidas del .tsx: las que tienen un objeto de tipo "Plataforma" en su
+// capa de colisión (como se dibuja en el editor de colisiones de Tiled).
+// Devuelve GID -> rectángulo de colisión relativo a la casilla.
+static unordered_map<int, Rectangle> readSolidTiles(const string& tsx, int firstGid,
+                                                     int tileWidth, int tileHeight)
+{
+    unordered_map<int, Rectangle> solid;
+    size_t pos = 0;
+    while ((pos = tsx.find("<tile ", pos)) != string::npos) {
+        const size_t tagEnd = tsx.find('>', pos);
+        if (tagEnd == string::npos) break;
+        if (tsx[tagEnd - 1] == '/') {  // <tile .../> sin colisión
+            pos = tagEnd;
+            continue;
+        }
+        const int id = getIntAttr(tsx, "id", pos, -1);
+        const size_t blockEnd = tsx.find("</tile>", tagEnd);
+        const size_t object = tsx.find("<object ", tagEnd);
+        if (id >= 0 && object != string::npos && object < blockEnd) {
+            string kind = getAttr(tsx, "type", object);
+            if (kind.empty()) kind = getAttr(tsx, "class", object);
+            if (kind == "Plataforma") {
+                solid[firstGid + id] = {
+                    getFloatAttr(tsx, "x", object, 0.0f),
+                    getFloatAttr(tsx, "y", object, 0.0f),
+                    getFloatAttr(tsx, "width", object, static_cast<float>(tileWidth)),
+                    getFloatAttr(tsx, "height", object, static_cast<float>(tileHeight))
+                };
+            }
+        }
+        pos = blockEnd == string::npos ? tagEnd : blockEnd;
+    }
+    return solid;
+}
+
+static unordered_set<int> readHoneyTiles(const string& tsx, int firstGid)
+{
+    unordered_set<int> honeyTiles;
+    size_t pos = 0;
+    while ((pos = tsx.find("<tile ", pos)) != string::npos) {
+        const size_t tagEnd = tsx.find('>', pos);
+        if (tagEnd == string::npos) break;
+
+        const int id = getIntAttr(tsx, "id", pos, -1);
+        const size_t blockEnd = tsx.find("</tile>", tagEnd);
+        if (id >= 0 && blockEnd != string::npos) {
+            size_t property = tsx.find("<property ", tagEnd);
+            while (property != string::npos && property < blockEnd) {
+                if (getAttr(tsx, "name", property) == "Resbaladizo" &&
+                    getAttr(tsx, "value", property) == "true") {
+                    honeyTiles.insert(firstGid + id);
+                    break;
+                }
+                property = tsx.find("<property ", property + 1);
+            }
+        }
+        pos = blockEnd == string::npos ? tagEnd : blockEnd;
+    }
+    return honeyTiles;
+}
+
 static bool readTextFile(const string& path, string& out)
 {
-    char* raw = LoadFileText(path.c_str());
+    const string resolvedPath = AssetManager::resolvePath(path);
+    char* raw = LoadFileText(resolvedPath.c_str());
     if (!raw) {
         TraceLog(LOG_ERROR, "LEVEL: No se pudo abrir %s", path.c_str());
         return false;
@@ -42,12 +117,14 @@ static bool readTextFile(const string& path, string& out)
     return true;
 }
 
-bool Level::load(const string& tmxPath)
+bool Level::load(const string& tmxPath, int levelNumber)
 {
     unload();
 
+    const string resolvedTmxPath = AssetManager::resolvePath(tmxPath);
+
     string xml;
-    if (!readTextFile(tmxPath, xml)) return false;
+    if (!readTextFile(resolvedTmxPath, xml)) return false;
 
     const size_t mapTag = xml.find("<map");
     if (mapTag == string::npos) {
@@ -89,7 +166,7 @@ bool Level::load(const string& tmxPath)
         return false;
     }
 
-    const string folder = GetDirectoryPath(tmxPath.c_str());  
+    const string folder = GetDirectoryPath(resolvedTmxPath.c_str());
 
     string tsx;
     if (!readTextFile(folder + "/" + tsxFile, tsx)) return false;
@@ -97,18 +174,33 @@ bool Level::load(const string& tmxPath)
     tilesetColumns = getIntAttr(tsx, "columns", tsx.find("<tileset"), 1);
     const string imageFile = getAttr(tsx, "source", tsx.find("<image"));
 
-    tileset = LoadTexture((folder + "/" + imageFile).c_str());
+    tileset = AssetManager::instance().texture((folder + "/" + imageFile).c_str());
     if (tileset.id == 0) {
         TraceLog(LOG_ERROR, "LEVEL: No se pudo cargar la imagen del tileset %s", imageFile.c_str());
         return false;
     }
 
+    crateOlives = AssetManager::instance().texture((folder + "/ammo/crate_olives.png").c_str());
+    cratePeas = AssetManager::instance().texture((folder + "/ammo/crate_peas.png").c_str());
+
     TraceLog(LOG_INFO, "LEVEL: Tileset %s: %d columnas, imagen %s",
              tsxFile.c_str(), tilesetColumns, imageFile.c_str());
 
+    // Si el tileset no marca ninguna tile como "Plataforma", se usa SOLID_GID
+    unordered_map<int, Rectangle> solidTiles =
+        readSolidTiles(tsx, firstGid, tileWidth, tileHeight);
+    const unordered_set<int> honeyTiles = readHoneyTiles(tsx, firstGid);
+    if (solidTiles.empty()) {
+        solidTiles[SOLID_GID] = {0.0f, 0.0f, static_cast<float>(tileWidth),
+                                 static_cast<float>(tileHeight)};
+    }
+    TraceLog(LOG_INFO, "LEVEL: %d tiles sólidas en el tileset",
+             static_cast<int>(solidTiles.size()));
+
     platforms.clear();
+    honeySurfaces.clear();
     ammoBoxes.clear();
-    
+
     for (int i = 0; i < static_cast<int>(tiles.size()); i++) {  
         const int gid = tiles[i];
 
@@ -118,20 +210,30 @@ bool Level::load(const string& tmxPath)
         const float posX = static_cast<float>(mapColumn * tileWidth);
         const float posY = static_cast<float>(mapRow * tileHeight);
 
+        if (honeyTiles.find(gid) != honeyTiles.end()) {
+            honeySurfaces.push_back({
+                posX, posY, static_cast<float>(tileWidth), static_cast<float>(tileHeight)
+            });
+        }
+
         // Si es suelo sólido
-        if (gid == SOLID_GID) {
-            platforms.push_back({ 
-                posX, posY, 
-                static_cast<float>(tileWidth), 
-                static_cast<float>(tileHeight) 
+        const auto solid = solidTiles.find(gid);
+        if (solid != solidTiles.end()) {
+            const Rectangle& shape = solid->second;
+            platforms.push_back({
+                posX + shape.x, posY + shape.y,
+                shape.width, shape.height
             });
         }
         // Si es caja de munición
-        else if (gid == AMMO_BOX_GID) {
+        else if (gid == AMMO_BOX_GID || gid == PEA_AMMO_GID) {
+            // La caja mide AMMO_CRATE_SIZE: centrada en su tile y apoyada en el mismo suelo
             ammoBoxes.push_back({
-                { posX, posY, static_cast<float>(tileWidth), static_cast<float>(tileHeight) },
+                { posX + (tileWidth - AMMO_CRATE_SIZE) * 0.5f,
+                  posY + tileHeight - AMMO_CRATE_SIZE,
+                  AMMO_CRATE_SIZE, AMMO_CRATE_SIZE },
                 gid,
-                true
+                gid == PEA_AMMO_GID ? AmmoType::Peas : AmmoType::Olives
             });
             // Ocultamos de tiles[] para que el render normal de terreno no lo pinte doble
             tiles[i] = 0; 
@@ -140,16 +242,61 @@ bool Level::load(const string& tmxPath)
 
     TraceLog(LOG_INFO, "LEVEL: %d plataformas creadas", static_cast<int>(platforms.size()));
 
-    const float groundY = 14.0f * tileHeight;
-
     const float playerWidth = static_cast<float>(tileWidth);
     const float playerHeight = static_cast<float>(tileHeight * 2);
-    playerSpawn = {30.0f, groundY - playerHeight, playerWidth, playerHeight};
+    const float spawnX = 30.0f;
+
+    // El jugador aparece sobre la plataforma más alta bajo x = spawnX
+    // (si no hay ninguna, a la altura de siempre: fila 14)
+    float groundY = 14.0f * tileHeight;
+    bool foundGround = false;
+    for (const Rectangle& p : platforms) {
+        if (p.x < spawnX + playerWidth && p.x + p.width > spawnX &&
+            (!foundGround || p.y < groundY)) {
+            groundY = p.y;
+            foundGround = true;
+        }
+    }
+    playerSpawn = {spawnX, groundY - playerHeight, playerWidth, playerHeight};
 
     enemySpawns.clear();
 
-    enemySpawns.push_back({1000.0f, 440.0f, 40.0f, 40.0f});
-    enemySpawns.push_back({2800.0f, 440.0f, 40.0f, 40.0f});
+    // Niveles generados con tools/levels_build.py (payobros-assets).
+    // Todos son del mundo 1: el suelo de las encimeras está en y = 288.
+    if (levelNumber == 2) {
+        enemySpawns.push_back({832.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({1600.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({2688.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({2976.0f, 120.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({3392.0f, 88.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({3872.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({4320.0f, 216.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({6048.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({6272.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+    } else if (levelNumber == 3) {
+        enemySpawns.push_back({320.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({960.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({1856.0f, 88.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({2400.0f, 120.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({2880.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({3872.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({4096.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({4896.0f, 88.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({5920.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({6176.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({7200.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({7424.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+    } else {
+        // Nivel 1
+        enemySpawns.push_back({416.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({1600.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({1792.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({3296.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({3808.0f, 88.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({4256.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({4928.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({5600.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+    }
 
     return true;
 }
@@ -157,11 +304,20 @@ bool Level::load(const string& tmxPath)
 void Level::unload()
 {
     if (tileset.id != 0) {
-        UnloadTexture(tileset);
+        AssetManager::release(tileset);
         tileset = {};
+    }
+    if (crateOlives.id != 0) {
+        AssetManager::release(crateOlives);
+        crateOlives = {};
+    }
+    if (cratePeas.id != 0) {
+        AssetManager::release(cratePeas);
+        cratePeas = {};
     }
     tiles.clear();
     platforms.clear();
+    honeySurfaces.clear();
     ammoBoxes.clear(); 
     enemySpawns.clear();
 }
@@ -226,24 +382,37 @@ void Level::render() const
         DrawTextureRec(tileset, src, pos, WHITE);
     }
 
-    // 2. Dibujar cajas de munición que sigan activas
-    for (const auto& box : ammoBoxes) {
-        if (!box.active) continue;
+}
 
-        const int id = box.gid - firstGid;
-        const int tileColumn = id % tilesetColumns;
-        const int tileRow = id / tilesetColumns;
-
-        const Rectangle src = {
-            static_cast<float>(tileColumn * tileWidth),
-            static_cast<float>(tileRow * tileHeight),
-            static_cast<float>(tileWidth),
-            static_cast<float>(tileHeight)
+void Level::renderAmmoBox(Rectangle bounds, AmmoType type, int gid) const
+{
+    const Texture2D& crate = type == AmmoType::Peas ? cratePeas : crateOlives;
+    if (crate.id != 0) {
+        const Rectangle crateSrc = {
+            0.0f, 0.0f,
+            static_cast<float>(crate.width), static_cast<float>(crate.height)
         };
-        const Vector2 pos = { box.bounds.x, box.bounds.y };
-
-        DrawTextureRec(tileset, src, pos, WHITE);
+        DrawTexturePro(crate, crateSrc, bounds, {0.0f, 0.0f}, 0.0f, WHITE);
+        return;
     }
+
+    // Sin sprite: se dibuja el tile en la esquina inferior de la zona de recogida
+    const int id = gid - firstGid;
+    const int tileColumn = id % tilesetColumns;
+    const int tileRow = id / tilesetColumns;
+
+    const Rectangle src = {
+        static_cast<float>(tileColumn * tileWidth),
+        static_cast<float>(tileRow * tileHeight),
+        static_cast<float>(tileWidth),
+        static_cast<float>(tileHeight)
+    };
+    const Vector2 pos = {
+        bounds.x + (bounds.width - tileWidth) * 0.5f,
+        bounds.y + bounds.height - tileHeight
+    };
+
+    DrawTextureRec(tileset, src, pos, WHITE);
 }
 
 float Level::getPlatformY(Rectangle rect) const
@@ -275,4 +444,29 @@ const Rectangle* Level::checkCollision(Rectangle rect) const
         }
     }
     return nullptr;
+}
+
+float Level::getHoneySurfaceY(Rectangle rect) const
+{
+    const float feet = rect.y + rect.height;
+    for (const Rectangle& honey : honeySurfaces) {
+        const bool overlapX = rect.x + rect.width > honey.x &&
+                              rect.x < honey.x + honey.width;
+        if (overlapX && std::fabs(feet - honey.y) <= 1.0f) {
+            return honey.y;
+        }
+    }
+    return -1.0f;
+}
+
+bool Level::overlapsHoneyAtSurface(Rectangle rect, float surfaceY) const
+{
+    for (const Rectangle& honey : honeySurfaces) {
+        const bool overlapX = rect.x + rect.width > honey.x &&
+                              rect.x < honey.x + honey.width;
+        if (overlapX && std::fabs(honey.y - surfaceY) <= 1.0f) {
+            return true;
+        }
+    }
+    return false;
 }

@@ -3,11 +3,8 @@
 #include <cstddef>
 
 enum class CharacterSkin {
-    Adventurer,
-    Female,
-    Player,
-    Soldier,
-    Zombie
+    Mayo,
+    Ketchup
 };
 
 struct CharacterSkinInfo {
@@ -18,11 +15,8 @@ struct CharacterSkinInfo {
 };
 
 inline constexpr CharacterSkinInfo CHARACTER_SKINS[] = {
-    {CharacterSkin::Adventurer, "Adventurer", "adventurer", "adventurer"},
-    {CharacterSkin::Female, "Female", "female", "female"},
-    {CharacterSkin::Player, "Player", "player", "player"},
-    {CharacterSkin::Soldier, "Soldier", "soldier", "soldier"},
-    {CharacterSkin::Zombie, "Zombie", "zombie", "zombie"}
+    {CharacterSkin::Mayo, "Mayo", "mayo", "mayo"},
+    {CharacterSkin::Ketchup, "Ketchup", "ketchup", "ketchup"}
 };
 
 inline constexpr std::size_t CHARACTER_SKIN_COUNT =
@@ -38,18 +32,37 @@ inline const CharacterSkinInfo& getCharacterSkinInfo(CharacterSkin skin)
     return CHARACTER_SKINS[0];
 }
 
-inline CharacterSkin& selectedCharacterSkinStorage()
+inline constexpr int MAX_SKIN_PLAYERS = 2;
+
+// Skin elegida por cada jugador (0 = jugador 1, 1 = jugador 2).
+// Por defecto el jugador 1 es Mayo y el jugador 2 Ketchup.
+inline CharacterSkin* selectedCharacterSkinStorage()
 {
-    static CharacterSkin selectedSkin = CharacterSkin::Adventurer;
-    return selectedSkin;
+    static CharacterSkin selectedSkins[MAX_SKIN_PLAYERS] = {CharacterSkin::Mayo,
+                                                           CharacterSkin::Ketchup};
+    return selectedSkins;
 }
 
-inline CharacterSkin getSelectedCharacterSkin()
+inline int clampSkinPlayer(int player)
 {
-    return selectedCharacterSkinStorage();
+    return player < 0 ? 0 : (player >= MAX_SKIN_PLAYERS ? MAX_SKIN_PLAYERS - 1 : player);
 }
 
-inline void setSelectedCharacterSkin(CharacterSkin skin)
+inline CharacterSkin getSelectedCharacterSkin(int player = 0)
 {
-    selectedCharacterSkinStorage() = getCharacterSkinInfo(skin).skin;
+    return selectedCharacterSkinStorage()[clampSkinPlayer(player)];
+}
+
+// Los dos jugadores nunca llevan la misma skin: si uno elige la del otro, se intercambian
+inline void setSelectedCharacterSkin(CharacterSkin skin, int player = 0)
+{
+    CharacterSkin* skins = selectedCharacterSkinStorage();
+    const int self = clampSkinPlayer(player);
+    const CharacterSkin chosen = getCharacterSkinInfo(skin).skin;
+    for (int other = 0; other < MAX_SKIN_PLAYERS; ++other) {
+        if (other != self && skins[other] == chosen) {
+            skins[other] = skins[self];
+        }
+    }
+    skins[self] = chosen;
 }
