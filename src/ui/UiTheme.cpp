@@ -272,6 +272,24 @@ void drawTag(Rectangle rec, const char* text, const Texture2D* icon)
     drawTape({rec.x + 6.0f, rec.y + 2.0f}, -8.0f);
 }
 
+void drawPaperTag(Rectangle rec, float rotation)
+{
+    drawShadow(assets.paperTag, rec, rotation);
+    drawTextureCentered(assets.paperTag,
+                        {rec.x + rec.width * 0.5f, rec.y + rec.height * 0.5f},
+                        {rec.width, rec.height}, rotation);
+}
+
+void drawText(const char* text, Vector2 position, float fontSize, Color color)
+{
+    DrawTextEx(assets.font, text, position, fontSize, TEXT_SPACING, color);
+}
+
+float textWidth(const char* text, float fontSize)
+{
+    return measure(text, fontSize).x;
+}
+
 void drawPaperCard(Rectangle rec, float rotation)
 {
     drawShadow(assets.paperCard, rec, rotation);

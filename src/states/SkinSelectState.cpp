@@ -5,6 +5,9 @@
 #include <cmath>
 #include <string>
 
+SkinSelectState::SkinSelectState(int numPlayers)
+    : numPlayers(numPlayers >= 2 ? 2 : 1) {}
+
 SkinSelectState::~SkinSelectState()
 {
     for (Texture2D& preview : previews) {
@@ -16,12 +19,9 @@ SkinSelectState::~SkinSelectState()
 
 void SkinSelectState::init()
 {
-    selectedIndex = 0;
+    syncSelection();
     for (std::size_t i = 0; i < CHARACTER_SKIN_COUNT; ++i) {
         const CharacterSkinInfo& skin = CHARACTER_SKINS[i];
-        if (skin.skin == getSelectedCharacterSkin()) {
-            selectedIndex = i;
-        }
 
         // Retrato en alta resolución; si la skin no lo tiene, el sprite idle
         const std::string folder =
@@ -69,26 +69,54 @@ void SkinSelectState::updateLayout()
     backButton = {(screenWidth - 220.0f) / 2.0f, 500.0f * scaleY, 220.0f, 40.0f};
 }
 
-void SkinSelectState::selectSkin(std::size_t index)
+// Lee la skin de cada jugador (al elegir una, la del otro puede cambiar por intercambio)
+void SkinSelectState::syncSelection()
 {
-    if (index >= CHARACTER_SKIN_COUNT) {
+    for (int p = 0; p < MAX_SKIN_PLAYERS; ++p) {
+        selectedIndex[p] = 0;
+        for (std::size_t i = 0; i < CHARACTER_SKIN_COUNT; ++i) {
+            if (CHARACTER_SKINS[i].skin == getSelectedCharacterSkin(p)) {
+                selectedIndex[p] = i;
+            }
+        }
+    }
+}
+
+int SkinSelectState::ownerOf(std::size_t index) const
+{
+    for (int p = 0; p < numPlayers; ++p) {
+        if (selectedIndex[p] == index) return p;
+    }
+    return -1;
+}
+
+void SkinSelectState::selectSkin(int player, std::size_t index)
+{
+    if (index >= CHARACTER_SKIN_COUNT || player < 0 || player >= numPlayers) {
         return;
     }
 
-    selectedIndex = index;
-    setSelectedCharacterSkin(CHARACTER_SKINS[index].skin);
+    setSelectedCharacterSkin(CHARACTER_SKINS[index].skin, player);
+    syncSelection();
 }
 
 void SkinSelectState::handleInput()
 {
     if (IsKeyPressed(KEY_ESCAPE)) {
         backPressed = true;
-    } else if (IsKeyPressed(KEY_LEFT)) {
-        selectSkin((selectedIndex + CHARACTER_SKIN_COUNT - 1) %
-                   CHARACTER_SKIN_COUNT);
-    } else if (IsKeyPressed(KEY_RIGHT)) {
-        selectSkin((selectedIndex + 1) % CHARACTER_SKIN_COUNT);
     }
+
+    // 1 jugador: flechas o A/D. 2 jugadores: el J1 usa A/D y el J2 las flechas
+    const int arrowsPlayer = numPlayers == 2 ? 1 : 0;
+    const auto step = [&](int player, int delta) {
+        const std::size_t next = (selectedIndex[player] + CHARACTER_SKIN_COUNT + delta) %
+                                 CHARACTER_SKIN_COUNT;
+        selectSkin(player, next);
+    };
+    if (IsKeyPressed(KEY_A)) step(0, -1);
+    if (IsKeyPressed(KEY_D)) step(0, 1);
+    if (IsKeyPressed(KEY_LEFT)) step(arrowsPlayer, -1);
+    if (IsKeyPressed(KEY_RIGHT)) step(arrowsPlayer, 1);
 
     const Vector2 mousePosition = GetMousePosition();
     backHovered = CheckCollisionPointRec(mousePosition, backButton);
@@ -98,7 +126,9 @@ void SkinSelectState::handleInput()
         if (CheckCollisionPointRec(mousePosition, skinCards[i])) {
             hoveringSkin = true;
             if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                selectSkin(i);
+                selectSkin(0, i);
+            } else if (numPlayers == 2 && IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
+                selectSkin(1, i);
             }
         }
     }
@@ -135,12 +165,15 @@ void SkinSelectState::render()
 
     UiTheme::drawBackground();
     UiTheme::drawTitle("ASPECTOS", screenWidth / 2.0f, 38.0f * scaleY, 58.0f);
-    UiTheme::drawLabel("Elige un personaje. Usa las flechas o haz clic.",
+    UiTheme::drawLabel(numPlayers == 2
+                           ? "J1: A/D o clic izquierdo  ·  J2: flechas o clic derecho"
+                           : "Elige un personaje. Usa las flechas o haz clic.",
                        screenWidth / 2.0f, 120.0f * scaleY, 18.0f);
 
     for (std::size_t i = 0; i < CHARACTER_SKIN_COUNT; ++i) {
         const Rectangle card = skinCards[i];
-        const bool selected = i == selectedIndex;
+        const int owner = ownerOf(i);
+        const bool selected = owner >= 0;
         // Fichas de receta algo torcidas; todo su contenido gira con ellas
         const float rotation = selected ? -2.5f : 2.0f;
         const Vector2 center = {card.x + card.width / 2.0f,
@@ -176,8 +209,14 @@ void SkinSelectState::render()
                                            : Color{90, 70, 50, 255},
                                   rotation);
         if (selected) {
-            UiTheme::drawTextCentered("SELECCIONADA", place(0.0f, 114.0f), 13.0f,
-                                      UiTheme::BLUE_TEXT, rotation);
+            const char* tag = numPlayers == 2
+                                  ? (owner == 0 ? "JUGADOR 1" : "JUGADOR 2")
+                                  : "SELECCIONADA";
+            const Color tagColor = numPlayers == 2 && owner == 0
+                                       ? Color{196, 40, 40, 255}
+                                       : UiTheme::BLUE_TEXT;
+            UiTheme::drawTextCentered(tag, place(0.0f, 114.0f), 13.0f, tagColor,
+                                      rotation);
         }
         UiTheme::drawTape(place(-62.0f, -card.height / 2.0f + 2.0f), rotation + 4.0f);
         UiTheme::drawTape(place(62.0f, -card.height / 2.0f + 2.0f), rotation - 4.0f);

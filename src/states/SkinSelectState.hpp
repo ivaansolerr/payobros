@@ -7,7 +7,7 @@
 class SkinSelectState : public GameState
 {
 public:
-    SkinSelectState() = default;
+    explicit SkinSelectState(int numPlayers = 1);
     ~SkinSelectState() override;
 
     void init() override;
@@ -22,10 +22,13 @@ private:
     Texture2D previews[CHARACTER_SKIN_COUNT] = {};
     Rectangle skinCards[CHARACTER_SKIN_COUNT] = {};
     Rectangle backButton = {};
-    std::size_t selectedIndex = 0;
+    int numPlayers = 1;
+    std::size_t selectedIndex[MAX_SKIN_PLAYERS] = {};
     bool backHovered = false;
     bool backPressed = false;
 
     void updateLayout();
-    void selectSkin(std::size_t index);
+    void selectSkin(int player, std::size_t index);
+    void syncSelection();
+    int ownerOf(std::size_t index) const;  // jugador que lleva esa skin, o -1
 };

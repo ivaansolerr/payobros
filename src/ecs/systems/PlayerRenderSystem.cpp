@@ -163,7 +163,7 @@ WeaponRenderData getWeaponRenderData(const entt::registry &registry, entt::entit
 
   if (characterTexture.id != 0) {
     const HandPoseAttachment handAttachment = getHandPoseAttachment(
-        getSelectedCharacterSkin(), animation.pose, facingDirectionX > 0.0f,
+        registry.get<PlayerSkin>(player).character, animation.pose, facingDirectionX > 0.0f,
         static_cast<float>(characterTexture.width),
         static_cast<float>(characterTexture.height));
     handSource = handAttachment.source;
@@ -259,10 +259,11 @@ void PlayerRenderSystem::ConnectCleanup(entt::registry &registry) {
   registry.on_destroy<PlayerSkin>().connect<&unloadSkin>();
 }
 
-PlayerSkin PlayerRenderSystem::LoadSkin(Color color) {
+PlayerSkin PlayerRenderSystem::LoadSkin(Color color, CharacterSkin character) {
   PlayerSkin skin;
   skin.color = color;
-  const CharacterSkinInfo &info = getCharacterSkinInfo(getSelectedCharacterSkin());
+  skin.character = character;
+  const CharacterSkinInfo &info = getCharacterSkinInfo(character);
 
   for (int i = 0; i < PLAYER_ANIMATION_FRAMES; ++i) {
     const std::string path = std::string("src/assets/characters/") + info.folder + "/" +

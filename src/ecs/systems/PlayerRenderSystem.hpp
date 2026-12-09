@@ -9,7 +9,7 @@
 class PlayerRenderSystem {
 public:
   static void ConnectCleanup(entt::registry &registry);
-  static PlayerSkin LoadSkin(Color color);
+  static PlayerSkin LoadSkin(Color color, CharacterSkin character);
 
   // Posición de la boca del arma y hacia dónde apunta. Sin weaponVisual (nullptr)
   // salen del borde del jugador y de hacia dónde mira.

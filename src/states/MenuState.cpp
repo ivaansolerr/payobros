@@ -179,7 +179,7 @@ void MenuState::update(float deltaTime)
     } else if (skinsPressed) {
         skinsPressed = false;
         SetMouseCursor(MOUSE_CURSOR_DEFAULT);
-        stateMachine->addState(std::make_unique<SkinSelectState>(), false);
+        stateMachine->addState(std::make_unique<SkinSelectState>(selectedPlayers), false);
     } else if (exitPressed) {
         exitPressed = false;
         SetMouseCursor(MOUSE_CURSOR_DEFAULT);
@@ -241,7 +241,12 @@ void MenuState::render()
     for (std::size_t i = 0; i < CHARACTER_SKIN_COUNT; ++i) {
         if (CHARACTER_SKINS[i].skin == skin) icon = &skinIcons[i];
     }
-    UiTheme::drawTag(skinsTag, getCharacterSkinInfo(skin).name, icon);
+    // Con 2 jugadores se ven las dos skins (el icono es el del jugador 1)
+    const char* skinText = selectedPlayers == 2
+        ? TextFormat("%s / %s", getCharacterSkinInfo(skin).name,
+                     getCharacterSkinInfo(getSelectedCharacterSkin(1)).name)
+        : getCharacterSkinInfo(skin).name;
+    UiTheme::drawTag(skinsTag, skinText, icon);
 
     UiTheme::drawSplatButton(exitButton, "SALIR",
                              exitHovered ? ButtonState::Hover : ButtonState::Normal,

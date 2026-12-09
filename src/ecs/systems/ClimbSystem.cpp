@@ -1,6 +1,7 @@
 #include "ClimbSystem.hpp"
 #include "ecs/components/Components.hpp"
 #include "ecs/components/PlayerComponents.hpp"
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -43,6 +44,7 @@ void ClimbSystem::Attach(entt::registry &registry) {
     entt::entity player;
     Rope rope;
     float progress;
+    float offsetX;
   };
   std::vector<NewClimb> attached;
 
@@ -59,25 +61,29 @@ void ClimbSystem::Attach(entt::registry &registry) {
         for (entt::entity ropeEntity : ropes) {
           const Rope &rope = ropes.get<Rope>(ropeEntity);
           float dist = pointToSegmentDistance(center, rope.topPoint, rope.bottomPoint);
-          // Si el cuerpo del jugador toca la cuerda (adhesión automática al entrar en contacto)
-          if (dist <= bounds.width * 0.5f + 4.0f) {
+          // Si el cuerpo del jugador toca la cuerda (adhesión automática al entrar en contacto).
+          // Solo se agarra si su centro queda por encima de la punta: al pasar por debajo
+          // de la cabeza del utensilio no se engancha (antes se enganchaba y se soltaba
+          // en el mismo frame, perdiendo el salto).
+          const float lowestGrabY = std::max(rope.topPoint.y, rope.bottomPoint.y) - PlayerPhysics::ROPE_GRAB_MARGIN;
+          if (dist <= bounds.width * 0.5f + 4.0f && center.y <= lowestGrabY) {
             float progress = calculateProgressAlongRope(center, rope);
+            const float ropeX = rope.topPoint.x + (rope.bottomPoint.x - rope.topPoint.x) * progress;
 
-            // Centrar al jugador en la cuerda
-            bounds.x = rope.topPoint.x + (rope.bottomPoint.x - rope.topPoint.x) * progress - bounds.width / 2.0f;
+            // Sin teletransporte: conserva la x y se centra poco a poco en ClimbSystem::Update
             bounds.y = rope.topPoint.y + (rope.bottomPoint.y - rope.topPoint.y) * progress - bounds.height / 2.0f;
 
             body.velocityY = 0.0f;
             body.knockbackX = 0.0f;
             body.grounded = false;
-            attached.push_back({player, rope, progress});
+            attached.push_back({player, rope, progress, center.x - ropeX});
             break;
           }
         }
       });
 
   for (const NewClimb &climb : attached) {
-    registry.emplace<Climbing>(climb.player, Climbing{climb.rope, climb.progress});
+    registry.emplace<Climbing>(climb.player, Climbing{climb.rope, climb.progress, climb.offsetX});
   }
 }
 
@@ -131,8 +137,15 @@ void ClimbSystem::Update(entt::registry &registry, float deltaTime) {
           return;
         }
 
+        // Acercar al jugador al eje de la cuerda poco a poco
+        const float step = ROPE_CENTER_SPEED * deltaTime;
+        if (climbing.offsetX > step) climbing.offsetX -= step;
+        else if (climbing.offsetX < -step) climbing.offsetX += step;
+        else climbing.offsetX = 0.0f;
+
         // Interpolar posición exacta sobre la cuerda
-        bounds.x = rope.topPoint.x + (rope.bottomPoint.x - rope.topPoint.x) * progress - bounds.width / 2.0f;
+        bounds.x = rope.topPoint.x + (rope.bottomPoint.x - rope.topPoint.x) * progress +
+                   climbing.offsetX - bounds.width / 2.0f;
         bounds.y = rope.topPoint.y + (rope.bottomPoint.y - rope.topPoint.y) * progress - bounds.height / 2.0f;
 
         body.velocityY = 0.0f;

@@ -4,7 +4,8 @@
 #include "ecs/systems/PlayerRenderSystem.hpp"
 
 entt::entity PlayerSystem::Create(entt::registry &registry, float x, float y, float width,
-                                  float height, PlayerKeys keys, Color color) {
+                                  float height, PlayerKeys keys, Color color,
+                                  CharacterSkin character) {
   entt::entity player = registry.create();
   registry.emplace<PlayerTag>(player);
   registry.emplace<Bounds>(player, Bounds{{x, y, width, height}});
@@ -13,7 +14,7 @@ entt::entity PlayerSystem::Create(entt::registry &registry, float x, float y, fl
   registry.emplace<PlayerControls>(player, PlayerControls{keys});
   registry.emplace<PlayerInput>(player);
   registry.emplace<PlayerBody>(player);
-  registry.emplace<PlayerSkin>(player, PlayerRenderSystem::LoadSkin(color));
+  registry.emplace<PlayerSkin>(player, PlayerRenderSystem::LoadSkin(color, character));
   registry.emplace<PlayerAnimation>(player);
   return player;
 }
@@ -118,9 +119,12 @@ void PlayerSystem::Update(entt::registry &registry, float deltaTime, const Level
 
         float moveX = (input.dirX * MOVE_SPEED + body.knockbackX) * deltaTime;
         if (body.airSlideVelocityX != 0.0f && !body.grounded) {
-          moveX = input.dirX != 0.0f
-                      ? input.dirX * MOVE_SPEED * deltaTime
-                      : body.airSlideVelocityX * deltaTime;
+          // Salto desde la miel: soltar o pulsar hacia delante conserva el impulso;
+          // pulsar hacia atrás frena a la velocidad normal
+          const bool backwards = input.dirX != 0.0f &&
+                                 (input.dirX > 0.0f) != (body.airSlideVelocityX > 0.0f);
+          moveX = backwards ? input.dirX * MOVE_SPEED * deltaTime
+                            : body.airSlideVelocityX * deltaTime;
           input.facingX = input.dirX != 0.0f
                               ? (input.dirX > 0.0f ? 1.0f : -1.0f)
                               : (body.airSlideVelocityX > 0.0f ? 1.0f : -1.0f);

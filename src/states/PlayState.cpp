@@ -41,6 +41,7 @@ PlayState::~PlayState()
     UnloadTexture(background);
   }
   renderSystem.UnloadTextures();
+  hudSystem.Unload();
   for (WeaponVisualEntry& entry : weaponVisuals) {
     if (entry.visual.texture.id != 0) {
       UnloadTexture(entry.visual.texture);
@@ -53,6 +54,82 @@ PlayState::~PlayState()
       *bullet = {};
     }
   }
+}
+
+entt::entity PlayState::gunFor(WeaponType type) const {
+  switch (type) {
+  case WeaponType::Straight: return straightGun;
+  case WeaponType::Bouncing: return bouncingGun;
+  case WeaponType::Knife: break;
+  }
+  return entt::null;
+}
+
+void PlayState::setupArsenals() {
+  const auto makeKnife = [&]() {
+    entt::entity knife = registry.create();
+    registry.emplace<Bounds>(knife);
+    registry.emplace<MeleeAttack>(knife);
+    return knife;
+  };
+
+  arsenalCount = numPlayers >= 2 ? 2 : 1;
+
+  PlayerArsenal &p1 = arsenals[0];
+  p1 = PlayerArsenal{};
+  p1.player = player1;
+  p1.knife = makeKnife();
+  p1.fireKey = KEY_E;
+  p1.mouseFire = true;
+  p1.reloadKey = KEY_R;
+  if (arsenalCount == 1) {
+    // Un jugador: todas las armas
+    p1.slots = {WeaponType::Straight, WeaponType::Bouncing, WeaponType::Knife};
+    p1.slotKeys = {KEY_ONE, KEY_TWO, KEY_THREE};
+  } else {
+    p1.slots = {WeaponType::Straight, WeaponType::Knife};
+    p1.slotKeys = {KEY_ONE, KEY_TWO};
+
+    PlayerArsenal &p2 = arsenals[1];
+    p2 = PlayerArsenal{};
+    p2.player = player2;
+    p2.knife = makeKnife();
+    p2.slots = {WeaponType::Bouncing, WeaponType::Knife};
+    p2.slotKeys = {KEY_NINE, KEY_ZERO};
+    p2.current = WeaponType::Bouncing;
+    p2.fireKey = KEY_PERIOD;
+    p2.reloadKey = KEY_COMMA;
+  }
+  p1.current = p1.slots.front();
+}
+
+void PlayState::handleArsenalInput(PlayerArsenal &arsenal) {
+  for (std::size_t i = 0; i < arsenal.slots.size(); ++i) {
+    if (IsKeyPressed(arsenal.slotKeys[i])) arsenal.current = arsenal.slots[i];
+  }
+
+  const bool knife = arsenal.current == WeaponType::Knife;
+  // El cuchillo no tiene cargador: solo se recargan las armas de fuego
+  if (!knife && arsenal.reloadKey >= 0 && IsKeyPressed(arsenal.reloadKey)) {
+    WeaponSystem::Reload(registry, gunFor(arsenal.current));
+  }
+
+  if (!isAlive(arsenal.player)) return;
+
+  const bool trigger = (arsenal.fireKey >= 0 && IsKeyPressed(arsenal.fireKey)) ||
+                       (arsenal.mouseFire && IsMouseButtonPressed(MOUSE_BUTTON_LEFT));
+  if (knife) {
+    if (trigger) registry.get<MeleeAttack>(arsenal.knife).attackRequested = true;
+    return;
+  }
+
+  const WeaponVisualConfig* weaponVisual = getWeaponVisual(arsenal.current);
+  const Vector2 weaponOrigin =
+      PlayerRenderSystem::WeaponOrigin(registry, arsenal.player, weaponVisual);
+  const Vector2 weaponDirection =
+      PlayerRenderSystem::WeaponDirection(registry, arsenal.player, weaponVisual);
+  WeaponSystem::TryFire(registry, gunFor(arsenal.current), physicsWorld, weaponOrigin,
+                        weaponDirection, trigger);
 }
 
 WeaponVisualConfig* PlayState::getWeaponVisual(WeaponType type)
@@ -95,6 +172,7 @@ void PlayState::init() {
   // La pared es el propio nivel: se mueve igual que las tiles (se repite si el nivel es más largo)
   backgroundParallax = 1.0f;
   renderSystem.LoadTextures();
+  hudSystem.Load();
   for (WeaponVisualEntry& entry : weaponVisuals) {
     if (entry.visual.texture.id == 0) {
       entry.visual.texture = LoadTexture(entry.visual.texturePath);
@@ -126,13 +204,16 @@ void PlayState::init() {
 
   // player 1 rojo
   PlayerKeys keys1 = {KEY_A, KEY_D, KEY_SPACE, -1, KEY_W, KEY_S};
-  player1 = PlayerSystem::Create(registry, ps.x, ps.y, ps.width, ps.height, keys1, RED);
+  player1 = PlayerSystem::Create(registry, ps.x, ps.y, ps.width, ps.height, keys1, RED,
+                                 getSelectedCharacterSkin(0));
 
   // player 2 azul
   player2 = entt::null;
   if (numPlayers >= 2) {
-    PlayerKeys keys2 = {KEY_LEFT, KEY_RIGHT, KEY_UP, -1, KEY_UP, KEY_DOWN};
-    player2 = PlayerSystem::Create(registry, ps.x + 45.0f, ps.y, ps.width, ps.height, keys2, BLUE);
+    // Flecha arriba salta; Shift derecho trepa (con la misma tecla, al trepar se soltaba)
+    PlayerKeys keys2 = {KEY_LEFT, KEY_RIGHT, KEY_UP, -1, KEY_RIGHT_SHIFT, KEY_DOWN};
+    player2 = PlayerSystem::Create(registry, ps.x + 45.0f, ps.y, ps.width, ps.height, keys2, BLUE,
+                                   getSelectedCharacterSkin(1));
   }
 
   auto addRope = [&](int id, Vector2 top, Vector2 bottom) {
@@ -149,14 +230,14 @@ void PlayState::init() {
     addRope(2, {2288.0f, 64.0f}, {2288.0f, 230.0f});
     addRope(3, {3408.0f, 64.0f}, {3408.0f, 260.0f});
     addRope(4, {3600.0f, 64.0f}, {3600.0f, 260.0f});
-    addRope(1, {6480.0f, 96.0f}, {6480.0f, 260.0f});
+    addRope(1, {6960.0f, 96.0f}, {6960.0f, 260.0f});
   } else {
     // Nivel 1: generado con tools/levels_build.py (payobros-assets).
     // Sobre las encimeras el extremo inferior queda en y <= 230 para no
     // engancharse al pasar andando (el centro del jugador va por y = 256).
-    addRope(1, {1296.0f, 96.0f}, {1296.0f, 260.0f});
-    addRope(2, {3152.0f, 64.0f}, {3152.0f, 230.0f});
-    addRope(3, {4144.0f, 96.0f}, {4144.0f, 260.0f});
+    addRope(1, {1296.0f, 96.0f}, {1296.0f, 236.0f});
+    addRope(2, {3632.0f, 64.0f}, {3632.0f, 230.0f});
+    addRope(3, {4624.0f, 96.0f}, {4624.0f, 236.0f});
   }
 
   enemiesSpawned = 0;
@@ -188,16 +269,12 @@ void PlayState::init() {
     registry.emplace<AmmoPickup>(entity, AmmoPickup{box.type, box.gid});
   }
 
-  auto knifeEntity = registry.create();
-  registry.emplace<Bounds>(knifeEntity);
-  registry.emplace<MeleeAttack>(knifeEntity);
-
   WeaponConfig straightConfig = {};
   straightConfig.magazineCapacity = 20;
   straightConfig.projectile.sprite = &oliveBulletTexture;
   straightConfig.projectile.rotateWithVelocity = true;  // el pimiento va delante
   WeaponConfig bouncingConfig = {};
-  bouncingConfig.magazineCapacity = 10;
+  bouncingConfig.magazineCapacity = 20;
   bouncingConfig.projectile.behavior = ProjectileBehavior::Bouncing;
   bouncingConfig.projectile.speed = 450.0f;
   bouncingConfig.projectile.gravity = 900.0f;
@@ -217,10 +294,9 @@ void PlayState::init() {
   enemyWeaponConfig.magazineCapacity = 100000;
   enemyGun = WeaponSystem::CreateGun(registry, enemyWeaponConfig);
 
-  currentWeapon = WeaponType::Straight;
   straightGun = WeaponSystem::CreateGun(registry, straightConfig);
   bouncingGun = WeaponSystem::CreateGun(registry, bouncingConfig);
-  selectedGun = straightGun;
+  setupArsenals();
   gameOver = false;
 
   camera.target = {boundsOf(player1).x, 0.0f};
@@ -284,40 +360,10 @@ void PlayState::handleInput() {
   }
 
   if (!gameOver) {
-    if (IsKeyPressed(KEY_ONE)) {
-      currentWeapon = WeaponType::Straight;
-      selectedGun = straightGun;
-    } else if (IsKeyPressed(KEY_TWO)) {
-      currentWeapon = WeaponType::Bouncing;
-      selectedGun = bouncingGun;
-    } else if (IsKeyPressed(KEY_THREE)) {
-      currentWeapon = WeaponType::Knife;
-    }
-
-    // El cuchillo no tiene cargador: solo se recargan las armas de fuego
-    if (IsKeyPressed(KEY_R) && currentWeapon != WeaponType::Knife) {
-      WeaponSystem::Reload(registry, selectedGun);
-    }
-
     playerInputSystem.Update(registry);
 
-    // El clic acuchilla o dispara según el arma equipada
-    if (isAlive(player1)) {
-      if (currentWeapon == WeaponType::Knife) {
-        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-          registry.view<MeleeAttack>().each(
-              [](MeleeAttack &melee) { melee.attackRequested = true; });
-        }
-      } else {
-        const WeaponVisualConfig* weaponVisual =
-            getWeaponVisual(currentWeapon);
-        const Vector2 weaponOrigin = PlayerRenderSystem::WeaponOrigin(
-            registry, player1, weaponVisual);
-        const Vector2 weaponDirection = PlayerRenderSystem::WeaponDirection(
-            registry, player1, weaponVisual);
-        WeaponSystem::TryFire(registry, selectedGun, physicsWorld, weaponOrigin,
-                              weaponDirection, IsMouseButtonPressed(MOUSE_BUTTON_LEFT));
-      }
+    for (int i = 0; i < arsenalCount; ++i) {
+      handleArsenalInput(arsenals[i]);
     }
   }
 }
@@ -337,14 +383,22 @@ void PlayState::update(float deltaTime) {
 
     collisionSystem.PlayersVsEnemies(registry);
 
-    // Cada tarro recarga su arma: olivas -> straightGun, guisantes -> bouncingGun
-    for (AmmoType type : collisionSystem.CollectAmmo(registry)) {
-      if (type == AmmoType::Peas) {
-        WeaponSystem::Refill(registry, bouncingGun);
-      } else {
-        WeaponSystem::Refill(registry, straightGun);
+    // Cada caja llena el cargador extra de su arma (olivas -> straightGun,
+    // guisantes -> bouncingGun). Solo la coge quien lleva esa arma y si el extra no está lleno.
+    collisionSystem.CollectAmmo(registry, [&](entt::entity player, AmmoType type) {
+      const WeaponType weapon =
+          type == AmmoType::Peas ? WeaponType::Bouncing : WeaponType::Straight;
+      for (int i = 0; i < arsenalCount; ++i) {
+        const PlayerArsenal &arsenal = arsenals[i];
+        if (arsenal.player != player) continue;
+        const bool carries = std::find(arsenal.slots.begin(), arsenal.slots.end(), weapon) !=
+                             arsenal.slots.end();
+        if (!carries || !WeaponSystem::CanRefill(registry, gunFor(weapon))) return false;
+        WeaponSystem::Refill(registry, gunFor(weapon));
+        return true;
       }
-    }
+      return false;
+    });
 
     const bool p2Dead = (numPlayers >= 2 && !isAlive(player2));
     
@@ -401,12 +455,14 @@ void PlayState::update(float deltaTime) {
     // Actualización de armas con colisión de terreno y límite de cámara
     weaponSystem.UpdateGuns(registry, deltaTime);
 
-    if (isAlive(player1)) {
-      weaponSystem.UpdateMelee(registry, deltaTime, boundsOf(player1),
-                               registry.get<PlayerInput>(player1).facingX);
-
-      collisionSystem.MeleeHits(registry);
+    // Cada cuchillo sigue a su dueño; el de un jugador caído no golpea
+    for (int i = 0; i < arsenalCount; ++i) {
+      const PlayerArsenal &arsenal = arsenals[i];
+      if (!isAlive(arsenal.player)) continue;
+      weaponSystem.UpdateMelee(registry, arsenal.knife, deltaTime, boundsOf(arsenal.player),
+                               registry.get<PlayerInput>(arsenal.player).facingX);
     }
+    collisionSystem.MeleeHits(registry);
 
     collisionSystem.ProjectileHits(registry);
 
@@ -454,33 +510,50 @@ void PlayState::render() {
 
   enemySystem.Render(registry);
 
-  playerRenderSystem.Render(registry, player1, getWeaponVisual(currentWeapon),
-                            currentWeapon == WeaponType::Knife ? WeaponSystem::KnifeSwingDegrees(registry) : 0.0f);
-  if (numPlayers >= 2) {
-    playerRenderSystem.Render(registry, player2, nullptr);
+  // Cada jugador con el arma que lleva en la mano
+  for (int i = 0; i < arsenalCount; ++i) {
+    const PlayerArsenal &arsenal = arsenals[i];
+    const bool knife = arsenal.current == WeaponType::Knife;
+    playerRenderSystem.Render(registry, arsenal.player, getWeaponVisual(arsenal.current),
+                              knife ? WeaponSystem::KnifeSwingDegrees(registry, arsenal.knife) : 0.0f);
   }
 
   // Sistemas ECS de dibujo (dentro de BeginMode2D)
   weaponSystem.Render(registry);
 
 
-  if (isAlive(player1)) {
-    weaponSystem.RenderMelee(registry);
-  }
+  weaponSystem.RenderMelee(registry);
 
   EndMode2D();
 
   // UI
   if (!gameOver) {
 
-    HudWeaponInfo weaponInfo;
-    weaponInfo.melee = currentWeapon == WeaponType::Knife;
-    weaponInfo.name = currentWeapon == WeaponType::Bouncing ? "Rebotadora" : "Recta";
-    const Gun &gun = registry.get<Gun>(selectedGun);
-    weaponInfo.ammo = gun.ammo;
-    weaponInfo.magazineCapacity = gun.config.magazineCapacity;
-    weaponInfo.reloading = gun.reloadRemaining > 0.0f;
-    hudSystem.Render(registry, player1, player2, numPlayers, screenWidth, currentLevel,
-                     enemiesSpawned, weaponInfo);
+    HudPlayerInfo hudPlayers[2];
+    for (int i = 0; i < arsenalCount; ++i) {
+      const PlayerArsenal &arsenal = arsenals[i];
+      HudPlayerInfo &info = hudPlayers[i];
+      info.player = arsenal.player;
+      HudWeaponInfo &weapon = info.weapon;
+      weapon.melee = arsenal.current == WeaponType::Knife;
+      weapon.name = weapon.melee ? "Cuchillo"
+                  : arsenal.current == WeaponType::Bouncing ? "Guisantes" : "Aceitunas";
+      const WeaponVisualConfig *visual = getWeaponVisual(arsenal.current);
+      weapon.icon = visual != nullptr ? &visual->texture : nullptr;
+      if (!weapon.melee) {
+        const Gun &gun = registry.get<Gun>(gunFor(arsenal.current));
+        weapon.ammo = gun.ammo;
+        weapon.magazineCapacity = gun.config.magazineCapacity;
+        weapon.reserve = gun.reserve;
+        weapon.reloadProgress = gun.config.reloadDuration > 0.0f
+            ? 1.0f - gun.reloadRemaining / gun.config.reloadDuration : 1.0f;
+        weapon.reloadKey = arsenal.reloadKey == KEY_COMMA ? "Coma" : "R";
+        weapon.reloading = gun.reloadRemaining > 0.0f;
+        weapon.ammoIcon = arsenal.current == WeaponType::Bouncing ? &peaBulletTexture
+                                                                  : &oliveBulletTexture;
+      }
+    }
+    hudSystem.Render(registry, hudPlayers, arsenalCount, screenWidth, GetScreenHeight(),
+                     currentLevel, enemiesSpawned);
   }
 }

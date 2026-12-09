@@ -167,9 +167,12 @@ void WeaponSystem::RenderPickups(const entt::registry &registry, const Level &le
       });
 }
 
-void WeaponSystem::UpdateMelee(entt::registry &registry, float deltaTime,
+void WeaponSystem::UpdateMelee(entt::registry &registry, entt::entity knife, float deltaTime,
                                Rectangle ownerBounds, float ownerFacingX) {
-  registry.view<Bounds, MeleeAttack>().each([&](Bounds &bounds, MeleeAttack &melee) {
+  if (!registry.valid(knife) || !registry.all_of<Bounds, MeleeAttack>(knife)) return;
+  {
+    Bounds &bounds = registry.get<Bounds>(knife);
+    MeleeAttack &melee = registry.get<MeleeAttack>(knife);
     if (melee.cooldownTimer > 0.0f) melee.cooldownTimer -= deltaTime;
     if (melee.attackTimer > 0.0f) melee.attackTimer -= deltaTime;
 
@@ -185,7 +188,7 @@ void WeaponSystem::UpdateMelee(entt::registry &registry, float deltaTime,
                                           : ownerBounds.x - melee.range;
     const float y = ownerBounds.y + (ownerBounds.height - melee.height) / 2.0f;
     bounds.rect = {x, y, melee.range, melee.height};
-  });
+  }
 }
 
 void WeaponSystem::RenderMelee(const entt::registry &registry) {
@@ -223,11 +226,23 @@ void WeaponSystem::RenderMelee(const entt::registry &registry) {
       });
 }
 
+namespace {
+// Pasa del cargador extra al puesto solo las balas gastadas
+void finishReload(Gun &gun) {
+  const int missing = gun.config.magazineCapacity - gun.ammo;
+  const int moved = missing < gun.reserve ? missing : gun.reserve;
+  gun.ammo += moved;
+  gun.reserve -= moved;
+}
+}  // namespace
+
 entt::entity WeaponSystem::CreateGun(entt::registry &registry, const WeaponConfig &config) {
   entt::entity gun = registry.create();
   Gun &data = registry.emplace<Gun>(gun);
   data.config = config;
+  // Empieza con el cargador lleno y un cargador extra lleno
   data.ammo = config.magazineCapacity;
+  data.reserve = config.magazineCapacity;
   return gun;
 }
 
@@ -254,22 +269,29 @@ void WeaponSystem::TryFire(entt::registry &registry, entt::entity gun, b2World &
 
 void WeaponSystem::Reload(entt::registry &registry, entt::entity gun) {
   Gun &data = registry.get<Gun>(gun);
-  if (data.ammo >= data.config.magazineCapacity || data.reloadRemaining > 0.0f) {
+  // No recarga si no ha gastado balas, si ya está recargando o si el extra está vacío
+  if (data.ammo >= data.config.magazineCapacity || data.reloadRemaining > 0.0f ||
+      data.reserve <= 0) {
     return;
   }
 
   if (data.config.reloadDuration <= 0.0f) {
-    data.ammo = data.config.magazineCapacity;
+    finishReload(data);
     return;
   }
 
   data.reloadRemaining = data.config.reloadDuration;
 }
 
+bool WeaponSystem::CanRefill(const entt::registry &registry, entt::entity gun) {
+  const Gun &data = registry.get<Gun>(gun);
+  return data.reserve < data.config.magazineCapacity;
+}
+
 void WeaponSystem::Refill(entt::registry &registry, entt::entity gun) {
+  // Una caja llena el cargador extra
   Gun &data = registry.get<Gun>(gun);
-  data.ammo = data.config.magazineCapacity;
-  data.reloadRemaining = 0.0f;
+  data.reserve = data.config.magazineCapacity;
 }
 
 void WeaponSystem::UpdateGuns(entt::registry &registry, float deltaTime) {
@@ -280,13 +302,13 @@ void WeaponSystem::UpdateGuns(entt::registry &registry, float deltaTime) {
       gun.reloadRemaining -= deltaTime;
       if (gun.reloadRemaining <= 0.0f) {
         gun.reloadRemaining = 0.0f;
-        gun.ammo = gun.config.magazineCapacity;
+        finishReload(gun);
       }
     }
   });
 }
 
-float WeaponSystem::KnifeSwingDegrees(const entt::registry &registry)
+float WeaponSystem::KnifeSwingDegrees(const entt::registry &registry, entt::entity knife)
 {
   // En reposo el cuchillo va algo levantado. Al atacar: lo alza, da el tajo hacia
   // abajo y vuelve despacio. Se mide desde el inicio del ataque con el enfriamiento.
@@ -298,8 +320,10 @@ float WeaponSystem::KnifeSwingDegrees(const entt::registry &registry)
   constexpr float RECOVER = 0.20f;   // segundos volviendo a reposo
 
   float angle = REST;
-  registry.view<const MeleeAttack>().each([&](const MeleeAttack &melee) {
-    if (melee.cooldownTimer <= 0.0f) return;
+  if (!registry.valid(knife) || !registry.all_of<MeleeAttack>(knife)) return angle;
+  {
+    const MeleeAttack &melee = registry.get<MeleeAttack>(knife);
+    if (melee.cooldownTimer <= 0.0f) return angle;
     const float elapsed = melee.cooldown - melee.cooldownTimer;
     const auto easeOut = [](float t) { return 1.0f - (1.0f - t) * (1.0f - t); };
     if (elapsed < WIND_UP) {
@@ -311,6 +335,6 @@ float WeaponSystem::KnifeSwingDegrees(const entt::registry &registry)
       const float t = (elapsed - WIND_UP - SLASH) / RECOVER;
       angle = SLASHED + (REST - SLASHED) * easeOut(t);
     }
-  });
+  }
   return angle;
 }
