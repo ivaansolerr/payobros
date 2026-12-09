@@ -83,13 +83,30 @@ void PlayerSystem::Update(entt::registry &registry, float deltaTime, const Level
     if (status.ropeDetachTimer > 0.0f) status.ropeDetachTimer -= deltaTime;
   });
 
-  registry.view<Bounds, PlayerBody, const PlayerInput, const PlayerStatus>(
+  registry.view<Bounds, PlayerBody, PlayerInput, const PlayerStatus>(
       entt::exclude<Climbing>).each(
-      [&](Bounds &boundsComponent, PlayerBody &body, const PlayerInput &input,
+      [&](Bounds &boundsComponent, PlayerBody &body, PlayerInput &input,
           const PlayerStatus &status) {
         if (!status.alive) return;
 
         Rectangle &bounds = boundsComponent.rect;
+
+        if (body.sliding &&
+            !level.overlapsHoneyAtSurface(bounds, body.slideSurfaceY)) {
+          body.sliding = false;
+        }
+        const auto startSliding = [&]() {
+          if (body.sliding || !body.grounded) return;
+          const float honeySurfaceY = level.getHoneySurfaceY(bounds);
+          if (honeySurfaceY >= 0.0f) {
+            body.sliding = true;
+            body.slideSurfaceY = honeySurfaceY;
+            body.slideDirectionX = input.dirX != 0.0f
+                                       ? (input.dirX > 0.0f ? 1.0f : -1.0f)
+                                       : input.facingX;
+          }
+        };
+        startSliding();
 
         if (body.knockbackX > 0.0f) {
           body.knockbackX -= KNOCKBACK_DECAY * deltaTime;
@@ -100,24 +117,56 @@ void PlayerSystem::Update(entt::registry &registry, float deltaTime, const Level
         }
 
         float moveX = (input.dirX * MOVE_SPEED + body.knockbackX) * deltaTime;
+        if (body.airSlideVelocityX != 0.0f && !body.grounded) {
+          moveX = input.dirX != 0.0f
+                      ? input.dirX * MOVE_SPEED * deltaTime
+                      : body.airSlideVelocityX * deltaTime;
+          input.facingX = input.dirX != 0.0f
+                              ? (input.dirX > 0.0f ? 1.0f : -1.0f)
+                              : (body.airSlideVelocityX > 0.0f ? 1.0f : -1.0f);
+        } else if (body.sliding) {
+          if (body.grounded || input.dirX == 0.0f) {
+            moveX = body.slideDirectionX * HONEY_SLIDE_SPEED * deltaTime;
+            input.facingX = body.slideDirectionX;
+          } else {
+            input.facingX = input.dirX > 0.0f ? 1.0f : -1.0f;
+          }
+        }
         bounds.x += moveX;
 
+        bool bouncedOffWall = false;
+        const auto bounceOffWall = [&]() {
+          if (!body.sliding || moveX == 0.0f) return;
+          body.slideDirectionX = moveX > 0.0f ? -1.0f : 1.0f;
+          if (body.airSlideVelocityX != 0.0f) {
+            body.airSlideVelocityX = body.slideDirectionX * HONEY_SLIDE_SPEED;
+          }
+          input.facingX = body.slideDirectionX;
+          bouncedOffWall = true;
+        };
         if (const Rectangle *hit = level.checkCollision(bounds)) {
           if (moveX > 0.0f) {
             bounds.x = hit->x - bounds.width;
+            bounceOffWall();
           } else if (moveX < 0.0f) {
             bounds.x = hit->x + hit->width;
+            bounceOffWall();
           }
         }
 
         if (bounds.x < 0) {
           bounds.x = 0;
+          if (!bouncedOffWall && moveX < 0.0f) bounceOffWall();
         }
         if (bounds.x + bounds.width > screenWidth) {
           bounds.x = screenWidth - bounds.width;
+          if (!bouncedOffWall && moveX > 0.0f) bounceOffWall();
         }
 
         if (input.jumpRequested && body.grounded) {
+          if (body.sliding) {
+            body.airSlideVelocityX = body.slideDirectionX * HONEY_SLIDE_SPEED;
+          }
           body.velocityY = JUMP_FORCE;
           body.grounded = false;
         }
@@ -141,5 +190,10 @@ void PlayerSystem::Update(entt::registry &registry, float deltaTime, const Level
           bounds.y = 0;
           body.velocityY = 0.0f;
         }
+
+        if (body.grounded) {
+          body.airSlideVelocityX = 0.0f;
+        }
+        startSliding();
       });
 }

@@ -51,6 +51,10 @@ public:
 
     // Devuelve un puntero a la primera plataforma con la que colisione rect, o nullptr si no colisiona
     const Rectangle* checkCollision(Rectangle rect) const;
+    // Devuelve la altura de una superficie de miel bajo el jugador, o -1.0f si no está encima.
+    float getHoneySurfaceY(Rectangle rect) const;
+    // Comprueba si el jugador sigue sobre el mismo parche de miel, incluso durante un salto.
+    bool overlapsHoneyAtSurface(Rectangle rect, float surfaceY) const;
 
     // Devuelve la Y de la plataforma sobre la que está el rectángulo,
     // o -1.0f si no está sobre ninguna. Permite plataformas a distintas alturas.
@@ -69,6 +73,7 @@ public:
 
 private:
     vector<Rectangle> platforms;
+    vector<Rectangle> honeySurfaces;
     vector<b2Body*> physicsBodies;
     vector<AmmoBox> ammoBoxes;
 

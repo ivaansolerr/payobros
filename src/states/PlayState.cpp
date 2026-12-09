@@ -89,13 +89,11 @@ void PlayState::init() {
   level.load(tmxPath, currentLevel);
   level.createPhysicsBodies(physicsWorld);
   if (background.id == 0) {
-    // Nivel 1 = mundo 1 (pared de cocina); el resto aún usa el fondo antiguo
-    background = LoadTexture(currentLevel == 1
-                                 ? "src/assets/backgrounds/bg_mundo1.png"
-                                 : "src/assets/backgrounds/bg_kitchen.png");
+    // Todos los niveles son del mundo 1: pared de cocina
+    background = LoadTexture("src/assets/backgrounds/bg_mundo1.png");
   }
-  // La pared del mundo 1 es el propio nivel: se mueve igual que las tiles
-  backgroundParallax = currentLevel == 1 ? 1.0f : 0.3f;
+  // La pared es el propio nivel: se mueve igual que las tiles (se repite si el nivel es más largo)
+  backgroundParallax = 1.0f;
   renderSystem.LoadTextures();
   for (WeaponVisualEntry& entry : weaponVisuals) {
     if (entry.visual.texture.id == 0) {
@@ -142,23 +140,23 @@ void PlayState::init() {
   };
 
   // Cuerdas según el nivel
+  // Los tres niveles se generan con tools/levels_build.py (payobros-assets)
   if (currentLevel == 2) {
-    addRope(1, {368.0f, 180.0f}, {368.0f, 440.0f});
-    addRope(2, {976.0f, 180.0f}, {976.0f, 440.0f});
-    addRope(3, {1904.0f, 180.0f}, {1904.0f, 440.0f});
+    addRope(1, {1296.0f, 96.0f}, {1296.0f, 260.0f});
+    addRope(2, {3248.0f, 64.0f}, {3248.0f, 230.0f});
   } else if (currentLevel == 3) {
-    addRope(1, {368.0f, 180.0f}, {368.0f, 440.0f});
-    addRope(2, {1232.0f, 180.0f}, {1232.0f, 440.0f});
-    addRope(3, {1920.0f, 160.0f}, {1920.0f, 440.0f});
-    addRope(4, {2224.0f, 180.0f}, {2224.0f, 440.0f});
+    addRope(1, {656.0f, 96.0f}, {656.0f, 260.0f});
+    addRope(2, {2288.0f, 64.0f}, {2288.0f, 230.0f});
+    addRope(3, {3408.0f, 64.0f}, {3408.0f, 260.0f});
+    addRope(4, {3600.0f, 64.0f}, {3600.0f, 260.0f});
+    addRope(1, {6480.0f, 96.0f}, {6480.0f, 260.0f});
   } else {
-    // Mundo 1: utensilios colgados de barras de la pared (ver world1_map.py).
+    // Nivel 1: generado con tools/levels_build.py (payobros-assets).
     // Sobre las encimeras el extremo inferior queda en y <= 230 para no
     // engancharse al pasar andando (el centro del jugador va por y = 256).
-    addRope(1, {1104.0f, 96.0f}, {1104.0f, 260.0f});  // hueco 32-36
-    addRope(2, {1296.0f, 96.0f}, {1296.0f, 230.0f});  // sube a la tabla
-    addRope(3, {2000.0f, 64.0f}, {2000.0f, 230.0f});  // sube a la nevera
-    addRope(4, {2832.0f, 64.0f}, {2832.0f, 230.0f});  // tabla alta
+    addRope(1, {1296.0f, 96.0f}, {1296.0f, 260.0f});
+    addRope(2, {3152.0f, 64.0f}, {3152.0f, 230.0f});
+    addRope(3, {4144.0f, 96.0f}, {4144.0f, 260.0f});
   }
 
   enemiesSpawned = 0;
