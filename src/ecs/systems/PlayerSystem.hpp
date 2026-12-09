@@ -9,7 +9,8 @@
 class PlayerSystem {
 public:
   static entt::entity Create(entt::registry &registry, float x, float y, float width,
-                             float height, PlayerKeys keys, Color color);
+                             float height, PlayerKeys keys, Color color,
+                             CharacterSkin character);
 
   // Devuelve false si no ha hecho daño (jugador muerto o invulnerable)
   static bool TakeDamage(entt::registry &registry, entt::entity player, int amount, float fromX);

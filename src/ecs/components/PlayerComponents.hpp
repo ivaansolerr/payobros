@@ -1,5 +1,6 @@
 #pragma once
 
+#include "entities/CharacterSkin.hpp"
 #include "entities/Rope.hpp"
 #include <raylib.h>
 
@@ -53,6 +54,7 @@ struct PlayerSkin {
   bool hasHurt = false;
   bool hasClimb = false;
   Color color = RED;  // color del rectángulo si no cargan los sprites
+  CharacterSkin character = CharacterSkin::Mayo;  // personaje de este jugador
 };
 
 struct PlayerAnimation {

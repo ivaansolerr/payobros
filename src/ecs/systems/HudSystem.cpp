@@ -38,7 +38,7 @@ void HudSystem::Render(const entt::registry &registry, entt::entity player1,
       numPlayers == 1
           ? "A/D: Moverse | ESPACIO: Saltar | Click: Atacar | 1: Recta | "
             "2: Rebotadora | 3: Cuchillo | R: Recargar | M: Menú"
-          : "P1 (Rojo): A/D/Espacio + Click | P2 (Azul): Flechas | 1: Recta "
+          : "P1 (Rojo): A/D/Espacio + Click | P2 (Azul): Flechas + Shift dcho (trepar) | 1: Recta "
             "| 2: Rebotadora | 3: Cuchillo | R: Recargar | M: Menú";
   DrawText(controls, 10, 10, 14, DARKGRAY);
 

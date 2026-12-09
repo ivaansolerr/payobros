@@ -126,13 +126,16 @@ void PlayState::init() {
 
   // player 1 rojo
   PlayerKeys keys1 = {KEY_A, KEY_D, KEY_SPACE, -1, KEY_W, KEY_S};
-  player1 = PlayerSystem::Create(registry, ps.x, ps.y, ps.width, ps.height, keys1, RED);
+  player1 = PlayerSystem::Create(registry, ps.x, ps.y, ps.width, ps.height, keys1, RED,
+                                 getSelectedCharacterSkin(0));
 
   // player 2 azul
   player2 = entt::null;
   if (numPlayers >= 2) {
-    PlayerKeys keys2 = {KEY_LEFT, KEY_RIGHT, KEY_UP, -1, KEY_UP, KEY_DOWN};
-    player2 = PlayerSystem::Create(registry, ps.x + 45.0f, ps.y, ps.width, ps.height, keys2, BLUE);
+    // Flecha arriba salta; Shift derecho trepa (con la misma tecla, al trepar se soltaba)
+    PlayerKeys keys2 = {KEY_LEFT, KEY_RIGHT, KEY_UP, -1, KEY_RIGHT_SHIFT, KEY_DOWN};
+    player2 = PlayerSystem::Create(registry, ps.x + 45.0f, ps.y, ps.width, ps.height, keys2, BLUE,
+                                   getSelectedCharacterSkin(1));
   }
 
   auto addRope = [&](int id, Vector2 top, Vector2 bottom) {

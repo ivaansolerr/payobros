@@ -4,7 +4,8 @@
 #include "ecs/systems/PlayerRenderSystem.hpp"
 
 entt::entity PlayerSystem::Create(entt::registry &registry, float x, float y, float width,
-                                  float height, PlayerKeys keys, Color color) {
+                                  float height, PlayerKeys keys, Color color,
+                                  CharacterSkin character) {
   entt::entity player = registry.create();
   registry.emplace<PlayerTag>(player);
   registry.emplace<Bounds>(player, Bounds{{x, y, width, height}});
@@ -13,7 +14,7 @@ entt::entity PlayerSystem::Create(entt::registry &registry, float x, float y, fl
   registry.emplace<PlayerControls>(player, PlayerControls{keys});
   registry.emplace<PlayerInput>(player);
   registry.emplace<PlayerBody>(player);
-  registry.emplace<PlayerSkin>(player, PlayerRenderSystem::LoadSkin(color));
+  registry.emplace<PlayerSkin>(player, PlayerRenderSystem::LoadSkin(color, character));
   registry.emplace<PlayerAnimation>(player);
   return player;
 }

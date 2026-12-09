@@ -9,17 +9,21 @@ GameOverState::GameOverState(int level, int numPlayers)
     : currentLevel(level), numPlayers(numPlayers) {}
 
 GameOverState::~GameOverState() {
-  for (Texture2D &sprite : hurtSprites) {
-    UnloadTexture(sprite);
+  for (auto &frames : hurtSprites) {
+    for (Texture2D &sprite : frames) {
+      if (sprite.id != 0) UnloadTexture(sprite);
+    }
   }
 }
 
 void GameOverState::init() {
-  // Poses de daño de los personajes
-  const CharacterSkinInfo &skin = getCharacterSkinInfo(getSelectedCharacterSkin());
-  for (int i = 0; i < 2; ++i) {
-    hurtSprites[i] = LoadTexture(TextFormat("src/assets/characters/%s/%s_hurt%d.png", skin.folder, skin.prefix, i + 1));
-    SetTextureFilter(hurtSprites[i], TEXTURE_FILTER_BILINEAR);
+  // Poses de daño de los personajes (una por jugador)
+  for (int p = 0; p < numPlayers && p < 2; ++p) {
+    const CharacterSkinInfo &skin = getCharacterSkinInfo(getSelectedCharacterSkin(p));
+    for (int i = 0; i < 2; ++i) {
+      hurtSprites[p][i] = LoadTexture(TextFormat("src/assets/characters/%s/%s_hurt%d.png", skin.folder, skin.prefix, i + 1));
+      SetTextureFilter(hurtSprites[p][i], TEXTURE_FILTER_BILINEAR);
+    }
   }
 
   placeButtons();
@@ -107,11 +111,18 @@ void GameOverState::render() {
     19.0f * scale, UiTheme::BROWN_TEXT);
 
   // Cambia de pose cada 0.2 s y se balancea un poco
-  const Texture2D &sprite = hurtSprites[static_cast<int>(elapsed * 5.0f) % 2];
-  const float spriteH = 175.0f * scale;
-  const float spriteW = spriteH * sprite.width / sprite.height;
-  UiTheme::drawTextureCentered(sprite, {centerX, cardTop + cardH / 2.0f + 12.0f * scale},
-  {spriteW, spriteH}, std::sin(elapsed * 4.0f) * 4.0f);
+  // Con 2 jugadores salen los dos, más pequeños y uno a cada lado
+  const int shown = numPlayers >= 2 ? 2 : 1;
+  for (int p = 0; p < shown; ++p) {
+    const Texture2D &sprite = hurtSprites[p][static_cast<int>(elapsed * 5.0f) % 2];
+    if (sprite.id == 0) continue;
+    const float spriteH = (shown == 2 ? 125.0f : 175.0f) * scale;
+    const float spriteW = spriteH * sprite.width / sprite.height;
+    const float offsetX = shown == 2 ? (p == 0 ? -0.24f : 0.24f) * cardW : 0.0f;
+    const float wobble = std::sin(elapsed * 4.0f + p * 1.6f) * 4.0f;
+    UiTheme::drawTextureCentered(sprite, {centerX + offsetX, cardTop + cardH / 2.0f + 12.0f * scale},
+                                 {spriteW, spriteH}, wobble);
+  }
 
   const char *message = (numPlayers == 1)
       ? "¡Se te ha cortado la mayonesa!"
