@@ -1,5 +1,6 @@
 # Compilación y CMake
 build/
+build-cmake/
 cmake-build-*/
 CMakeFiles/
 CMakeCache.txt

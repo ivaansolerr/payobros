@@ -5,6 +5,11 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Evitar que CMake se ejecute dentro de 'build/' (reservado para Makefile)
+if("${CMAKE_BINARY_DIR}" STREQUAL "${CMAKE_SOURCE_DIR}/build")
+    message(FATAL_ERROR "Usa una carpeta distinta para CMake, por ejemplo: cmake -S . -B build-cmake")
+endif()
+
 # Generar el ejecutable 'game' (o 'game.exe') en la raíz del proyecto
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 foreach(CONFIG_TYPE DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
@@ -14,7 +19,7 @@ endforeach()
 include(FetchContent)
 
 # ==============================================================================
-# 1. Dependencias: Raylib y Box2D v2.4.1 (EnTT ya está en vendor/include)
+# 1. Raylib (sistema o descarga automática)
 # ==============================================================================
 find_package(raylib QUIET)
 if(NOT raylib_FOUND)
@@ -29,29 +34,50 @@ if(NOT raylib_FOUND)
     FetchContent_MakeAvailable(raylib)
 endif()
 
-find_package(box2d QUIET)
-if(NOT box2d_FOUND)
-    set(BOX2D_BUILD_UNIT_TESTS OFF CACHE BOOL "" FORCE)
-    set(BOX2D_BUILD_TESTBED OFF CACHE BOOL "" FORCE)
-    set(BOX2D_BUILD_DOCS OFF CACHE BOOL "" FORCE)
-    FetchContent_Declare(
-        box2d
-        GIT_REPOSITORY https://github.com/erincatto/box2d.git
-        GIT_TAG        v2.4.1
-        GIT_SHALLOW    TRUE
+# ==============================================================================
+# 2. Box2D desde vendor/ (EnTT también se toma de vendor/include)
+# ==============================================================================
+set(VENDOR_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/vendor/include")
+set(VENDOR_BOX2D_LIB   "${CMAKE_CURRENT_SOURCE_DIR}/vendor/lib/libbox2d.a")
+
+if(UNIX AND NOT APPLE AND EXISTS "${VENDOR_BOX2D_LIB}")
+    # En Linux usamos directamente el libbox2d.a y headers de vendor/
+    add_library(vendor_box2d STATIC IMPORTED)
+    set_target_properties(vendor_box2d PROPERTIES
+        IMPORTED_LOCATION "${VENDOR_BOX2D_LIB}"
+        INTERFACE_INCLUDE_DIRECTORIES "${VENDOR_INCLUDE_DIR}"
     )
-    FetchContent_MakeAvailable(box2d)
+    set(BOX2D_TARGET vendor_box2d)
+else()
+    # En Windows el .a de Linux no es binario válido: buscamos libbox2d en el sistema/vcpkg
+    # o compilamos la misma versión exacta de vendor (v2.4.1)
+    find_package(box2d QUIET)
+    if(box2d_FOUND)
+        set(BOX2D_TARGET box2d)
+    else()
+        set(BOX2D_BUILD_UNIT_TESTS OFF CACHE BOOL "" FORCE)
+        set(BOX2D_BUILD_TESTBED OFF CACHE BOOL "" FORCE)
+        set(BOX2D_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+        FetchContent_Declare(
+            box2d
+            GIT_REPOSITORY https://github.com/erincatto/box2d.git
+            GIT_TAG        v2.4.1
+            GIT_SHALLOW    TRUE
+        )
+        FetchContent_MakeAvailable(box2d)
+        set(BOX2D_TARGET box2d)
+    endif()
 endif()
 
 # ==============================================================================
-# 2. Fuentes e includes
+# 3. Fuentes e includes
 # ==============================================================================
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 
 add_executable(game ${SOURCES})
 
 target_include_directories(game PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/vendor/include"
+    "${VENDOR_INCLUDE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/core"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ecs"
@@ -71,9 +97,9 @@ else()
 endif()
 
 # ==============================================================================
-# 3. Enlazado multiplataforma
+# 4. Enlazado multiplataforma
 # ==============================================================================
-target_link_libraries(game PRIVATE raylib box2d)
+target_link_libraries(game PRIVATE raylib ${BOX2D_TARGET})
 
 if(WIN32)
     target_link_libraries(game PRIVATE opengl32 gdi32 winmm)
@@ -85,7 +111,7 @@ elseif(UNIX AND NOT APPLE)
 endif()
 
 # ==============================================================================
-# 4. Regla install (equivalente a make install / empaquetado Debian)
+# 5. Regla install (equivalente a make install / empaquetado Debian)
 # ==============================================================================
 install(TARGETS game RUNTIME DESTINATION bin RENAME payobros)
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/src/assets" DESTINATION share/payobros)
