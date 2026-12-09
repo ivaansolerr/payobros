@@ -221,22 +221,41 @@ bool Level::load(const string& tmxPath, int levelNumber)
 
     enemySpawns.clear();
 
+    // Niveles generados con tools/levels_build.py (payobros-assets).
+    // Todos son del mundo 1: el suelo de las encimeras está en y = 288.
     if (levelNumber == 2) {
-        enemySpawns.push_back({600.0f, 440.0f, 40.0f, 40.0f, EnemyType::Melee});
-        enemySpawns.push_back({1350.0f, 440.0f, 40.0f, 40.0f, EnemyType::Shooter});
-        enemySpawns.push_back({2100.0f, 376.0f, 40.0f, 40.0f, EnemyType::Melee});
-        enemySpawns.push_back({2750.0f, 440.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({832.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({1600.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({2688.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({2976.0f, 120.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({3392.0f, 88.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({3872.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({4320.0f, 216.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({5312.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({5536.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
     } else if (levelNumber == 3) {
-        enemySpawns.push_back({750.0f, 440.0f, 40.0f, 40.0f, EnemyType::Melee});
-        enemySpawns.push_back({1380.0f, 376.0f, 40.0f, 40.0f, EnemyType::Shooter});
-        enemySpawns.push_back({1650.0f, 440.0f, 40.0f, 40.0f, EnemyType::Melee});
-        enemySpawns.push_back({2650.0f, 440.0f, 40.0f, 40.0f, EnemyType::Melee});
-        enemySpawns.push_back({2900.0f, 440.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({320.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({960.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({1856.0f, 88.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({2400.0f, 120.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({2880.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({3872.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({4096.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({4896.0f, 88.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({5440.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({5696.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({6720.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({6944.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
     } else {
-        // Mundo 1: encimeras con la parte de arriba en y = 288
-        enemySpawns.push_back({800.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
-        enemySpawns.push_back({2900.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
-        enemySpawns.push_back({3900.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        // Nivel 1
+        enemySpawns.push_back({416.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({1600.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({1792.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({2624.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({3328.0f, 88.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({3776.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({4448.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({5120.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
     }
 
     return true;
