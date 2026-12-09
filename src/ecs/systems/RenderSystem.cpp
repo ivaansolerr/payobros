@@ -1,3 +1,4 @@
+#include "core/AssetManager.hpp"
 #include "RenderSystem.hpp"
 #include <algorithm>
 
@@ -9,18 +10,18 @@ void RenderSystem::LoadTextures()
   for (int i = 0; i < UTENSIL_COUNT; i++) {
     UtensilSprite& u = utensils[i];
     if (u.hook.id != 0) continue;  // ya cargado
-    u.hook = LoadTexture(TextFormat("src/assets/utensils/%s_hook.png", names[i]));
-    u.handle = LoadTexture(TextFormat("src/assets/utensils/%s_handle.png", names[i]));
-    u.head = LoadTexture(TextFormat("src/assets/utensils/%s_head.png", names[i]));
+    u.hook = AssetManager::instance().texture(TextFormat("src/assets/utensils/%s_hook.png", names[i]));
+    u.handle = AssetManager::instance().texture(TextFormat("src/assets/utensils/%s_handle.png", names[i]));
+    u.head = AssetManager::instance().texture(TextFormat("src/assets/utensils/%s_head.png", names[i]));
   }
 }
 
 void RenderSystem::UnloadTextures()
 {
   for (UtensilSprite& u : utensils) {
-    if (u.hook.id != 0) UnloadTexture(u.hook);
-    if (u.handle.id != 0) UnloadTexture(u.handle);
-    if (u.head.id != 0) UnloadTexture(u.head);
+    if (u.hook.id != 0) AssetManager::release(u.hook);
+    if (u.handle.id != 0) AssetManager::release(u.handle);
+    if (u.head.id != 0) AssetManager::release(u.head);
     u = {};
   }
 }

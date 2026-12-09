@@ -1,3 +1,4 @@
+#include "core/AssetManager.hpp"
 #include "GameOverState.hpp"
 #include "PlayState.hpp"
 #include "core/StateMachine.hpp"
@@ -11,7 +12,7 @@ GameOverState::GameOverState(int level, int numPlayers)
 GameOverState::~GameOverState() {
   for (auto &frames : hurtSprites) {
     for (Texture2D &sprite : frames) {
-      if (sprite.id != 0) UnloadTexture(sprite);
+      if (sprite.id != 0) AssetManager::release(sprite);
     }
   }
 }
@@ -21,7 +22,7 @@ void GameOverState::init() {
   for (int p = 0; p < numPlayers && p < 2; ++p) {
     const CharacterSkinInfo &skin = getCharacterSkinInfo(getSelectedCharacterSkin(p));
     for (int i = 0; i < 2; ++i) {
-      hurtSprites[p][i] = LoadTexture(TextFormat("src/assets/characters/%s/%s_hurt%d.png", skin.folder, skin.prefix, i + 1));
+      hurtSprites[p][i] = AssetManager::instance().texture(TextFormat("src/assets/characters/%s/%s_hurt%d.png", skin.folder, skin.prefix, i + 1));
       SetTextureFilter(hurtSprites[p][i], TEXTURE_FILTER_BILINEAR);
     }
   }

@@ -91,6 +91,9 @@ target_include_directories(game PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src/states"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ui"
 )
+target_compile_definitions(game PRIVATE
+    PAYOBROS_ASSET_DIR=\"${CMAKE_INSTALL_PREFIX}/share/payobros/assets\"
+)
 
 # Flags de compilación según compilador (MSVC vs GCC/Clang)
 if(MSVC)

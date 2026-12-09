@@ -1,3 +1,4 @@
+#include "core/AssetManager.hpp"
 #include "Level.hpp"
 #include "core/PhysicsUnits.hpp"
 #include <cmath>
@@ -105,7 +106,8 @@ static unordered_set<int> readHoneyTiles(const string& tsx, int firstGid)
 
 static bool readTextFile(const string& path, string& out)
 {
-    char* raw = LoadFileText(path.c_str());
+    const string resolvedPath = AssetManager::resolvePath(path);
+    char* raw = LoadFileText(resolvedPath.c_str());
     if (!raw) {
         TraceLog(LOG_ERROR, "LEVEL: No se pudo abrir %s", path.c_str());
         return false;
@@ -119,8 +121,10 @@ bool Level::load(const string& tmxPath, int levelNumber)
 {
     unload();
 
+    const string resolvedTmxPath = AssetManager::resolvePath(tmxPath);
+
     string xml;
-    if (!readTextFile(tmxPath, xml)) return false;
+    if (!readTextFile(resolvedTmxPath, xml)) return false;
 
     const size_t mapTag = xml.find("<map");
     if (mapTag == string::npos) {
@@ -162,7 +166,7 @@ bool Level::load(const string& tmxPath, int levelNumber)
         return false;
     }
 
-    const string folder = GetDirectoryPath(tmxPath.c_str());  
+    const string folder = GetDirectoryPath(resolvedTmxPath.c_str());
 
     string tsx;
     if (!readTextFile(folder + "/" + tsxFile, tsx)) return false;
@@ -170,14 +174,14 @@ bool Level::load(const string& tmxPath, int levelNumber)
     tilesetColumns = getIntAttr(tsx, "columns", tsx.find("<tileset"), 1);
     const string imageFile = getAttr(tsx, "source", tsx.find("<image"));
 
-    tileset = LoadTexture((folder + "/" + imageFile).c_str());
+    tileset = AssetManager::instance().texture((folder + "/" + imageFile).c_str());
     if (tileset.id == 0) {
         TraceLog(LOG_ERROR, "LEVEL: No se pudo cargar la imagen del tileset %s", imageFile.c_str());
         return false;
     }
 
-    crateOlives = LoadTexture((folder + "/ammo/crate_olives.png").c_str());
-    cratePeas = LoadTexture((folder + "/ammo/crate_peas.png").c_str());
+    crateOlives = AssetManager::instance().texture((folder + "/ammo/crate_olives.png").c_str());
+    cratePeas = AssetManager::instance().texture((folder + "/ammo/crate_peas.png").c_str());
 
     TraceLog(LOG_INFO, "LEVEL: Tileset %s: %d columnas, imagen %s",
              tsxFile.c_str(), tilesetColumns, imageFile.c_str());
@@ -300,15 +304,15 @@ bool Level::load(const string& tmxPath, int levelNumber)
 void Level::unload()
 {
     if (tileset.id != 0) {
-        UnloadTexture(tileset);
+        AssetManager::release(tileset);
         tileset = {};
     }
     if (crateOlives.id != 0) {
-        UnloadTexture(crateOlives);
+        AssetManager::release(crateOlives);
         crateOlives = {};
     }
     if (cratePeas.id != 0) {
-        UnloadTexture(cratePeas);
+        AssetManager::release(cratePeas);
         cratePeas = {};
     }
     tiles.clear();

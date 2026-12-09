@@ -1,3 +1,4 @@
+#include "core/AssetManager.hpp"
 #include "HudSystem.hpp"
 #include "ecs/components/Components.hpp"
 #include "ecs/components/PlayerComponents.hpp"
@@ -7,7 +8,7 @@
 
 namespace {
 Texture2D loadSmooth(const std::string &path) {
-  Texture2D texture = LoadTexture(path.c_str());
+  Texture2D texture = AssetManager::instance().texture(path.c_str());
   if (texture.id == 0) {
     TraceLog(LOG_ERROR, "HUD: no se pudo cargar %s", path.c_str());
     return texture;
@@ -42,18 +43,18 @@ void HudSystem::Load() {
     const std::string folder = std::string("src/assets/characters/") +
                                CHARACTER_SKINS[i].folder + "/" + CHARACTER_SKINS[i].prefix;
     std::string path = folder + "_portrait.png";
-    if (!FileExists(path.c_str())) path = folder + "_idle.png";
+    if (!AssetManager::instance().exists(path.c_str())) path = folder + "_idle.png";
     portraits[i] = loadSmooth(path);
   }
 }
 
 void HudSystem::Unload() {
   for (Texture2D *texture : {&heartFull, &heartEmpty}) {
-    if (texture->id != 0) UnloadTexture(*texture);
+    if (texture->id != 0) AssetManager::release(*texture);
     *texture = {};
   }
   for (Texture2D &portrait : portraits) {
-    if (portrait.id != 0) UnloadTexture(portrait);
+    if (portrait.id != 0) AssetManager::release(portrait);
     portrait = {};
   }
 }
