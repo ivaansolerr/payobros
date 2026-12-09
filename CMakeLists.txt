@@ -1,11 +1,17 @@
 cmake_minimum_required(VERSION 3.16)
-project(game VERSION 1.0.0 LANGUAGES CXX)
+project(game VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Generar el ejecutable 'game' (o 'game.exe') en la raíz del proyecto
+# Evitar colisión con la carpeta 'build/' del Makefile
+if("${CMAKE_BINARY_DIR}" STREQUAL "${CMAKE_SOURCE_DIR}/build")
+    message(FATAL_ERROR "Usa una carpeta distinta para CMake, por ejemplo: cmake -S . -B build-cmake")
+endif()
+
+# Colocar el ejecutable 'game' (o 'game.exe') en la raíz del proyecto
+# tanto en generadores de una configuración (Make/Ninja) como multiconfiguración (Visual Studio)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 foreach(CONFIG_TYPE DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
     set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${CONFIG_TYPE} "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -14,7 +20,7 @@ endforeach()
 include(FetchContent)
 
 # ==============================================================================
-# 1. Dependencias: Raylib y Box2D v2.4.1 (EnTT ya está en vendor/include)
+# 1. Raylib (sistema o descarga automática multiplataforma)
 # ==============================================================================
 find_package(raylib QUIET)
 if(NOT raylib_FOUND)
@@ -29,29 +35,51 @@ if(NOT raylib_FOUND)
     FetchContent_MakeAvailable(raylib)
 endif()
 
-find_package(box2d QUIET)
-if(NOT box2d_FOUND)
-    set(BOX2D_BUILD_UNIT_TESTS OFF CACHE BOOL "" FORCE)
-    set(BOX2D_BUILD_TESTBED OFF CACHE BOOL "" FORCE)
-    set(BOX2D_BUILD_DOCS OFF CACHE BOOL "" FORCE)
-    FetchContent_Declare(
-        box2d
-        GIT_REPOSITORY https://github.com/erincatto/box2d.git
-        GIT_TAG        v2.4.1
-        GIT_SHALLOW    TRUE
+# ==============================================================================
+# 2. Box2D y EnTT (cabeceras unificadas desde vendor/include)
+# ==============================================================================
+set(VENDOR_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/vendor/include")
+set(VENDOR_BOX2D_LIB   "${CMAKE_CURRENT_SOURCE_DIR}/vendor/lib/libbox2d.a")
+
+if(UNIX AND NOT APPLE AND EXISTS "${VENDOR_BOX2D_LIB}")
+    # En Linux usamos el libbox2d.a precompilado en vendor/lib
+    add_library(vendor_box2d STATIC IMPORTED)
+    set_target_properties(vendor_box2d PROPERTIES
+        IMPORTED_LOCATION "${VENDOR_BOX2D_LIB}"
+        INTERFACE_INCLUDE_DIRECTORIES "${VENDOR_INCLUDE_DIR}"
     )
-    FetchContent_MakeAvailable(box2d)
+    set(BOX2D_TARGET vendor_box2d)
+else()
+    # En Windows (MinGW/MSVC) o macOS el .a de Linux no es compatible:
+    # usamos Box2D del sistema o compilamos exactamente la misma versión v2.4.1
+    find_package(box2d QUIET)
+    if(box2d_FOUND)
+        set(BOX2D_TARGET box2d)
+    else()
+        set(BOX2D_BUILD_UNIT_TESTS OFF CACHE BOOL "" FORCE)
+        set(BOX2D_BUILD_TESTBED OFF CACHE BOOL "" FORCE)
+        set(BOX2D_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+        FetchContent_Declare(
+            box2d
+            GIT_REPOSITORY https://github.com/erincatto/box2d.git
+            GIT_TAG        v2.4.1
+            GIT_SHALLOW    TRUE
+        )
+        FetchContent_MakeAvailable(box2d)
+        set(BOX2D_TARGET box2d)
+    endif()
 endif()
 
 # ==============================================================================
-# 2. Fuentes e includes
+# 3. Fuentes e includes
 # ==============================================================================
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 
 add_executable(game ${SOURCES})
 
+# vendor/include va primero para garantizar la versión exacta de EnTT y Box2D
 target_include_directories(game PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/vendor/include"
+    "${VENDOR_INCLUDE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/core"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ecs"
@@ -64,28 +92,36 @@ target_include_directories(game PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ui"
 )
 
+# Flags de compilación según compilador (MSVC vs GCC/Clang)
 if(MSVC)
-    target_compile_options(game PRIVATE /W4)
+    target_compile_options(game PRIVATE /W4 /utf-8)
 else()
     target_compile_options(game PRIVATE -Wall -Wextra -O2)
 endif()
 
 # ==============================================================================
-# 3. Enlazado multiplataforma
+# 4. Enlazado multiplataforma
 # ==============================================================================
-target_link_libraries(game PRIVATE raylib box2d)
+target_link_libraries(game PRIVATE raylib ${BOX2D_TARGET})
 
 if(WIN32)
     target_link_libraries(game PRIVATE opengl32 gdi32 winmm)
     if(MINGW)
+        # Evita errores de DLLs faltantes (libstdc++-6.dll, libgcc_s_seh-1.dll) en Windows
         target_link_options(game PRIVATE -static-libgcc -static-libstdc++)
     endif()
-elseif(UNIX AND NOT APPLE)
+elseif(APPLE)
+    target_link_libraries(game PRIVATE
+        "-framework IOKit"
+        "-framework Cocoa"
+        "-framework OpenGL"
+    )
+elseif(UNIX)
     target_link_libraries(game PRIVATE GL m pthread dl rt X11)
 endif()
 
 # ==============================================================================
-# 4. Regla install (equivalente a make install / empaquetado Debian)
+# 5. Instalación (equivalente a make install)
 # ==============================================================================
 install(TARGETS game RUNTIME DESTINATION bin RENAME payobros)
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/src/assets" DESTINATION share/payobros)
