@@ -1,7 +1,9 @@
 #include "Level.hpp"
 #include "core/PhysicsUnits.hpp"
+#include <cmath>
 #include <sstream>
 #include <unordered_map>
+#include <unordered_set>
 
 using namespace std;
 
@@ -73,6 +75,32 @@ static unordered_map<int, Rectangle> readSolidTiles(const string& tsx, int first
         pos = blockEnd == string::npos ? tagEnd : blockEnd;
     }
     return solid;
+}
+
+static unordered_set<int> readHoneyTiles(const string& tsx, int firstGid)
+{
+    unordered_set<int> honeyTiles;
+    size_t pos = 0;
+    while ((pos = tsx.find("<tile ", pos)) != string::npos) {
+        const size_t tagEnd = tsx.find('>', pos);
+        if (tagEnd == string::npos) break;
+
+        const int id = getIntAttr(tsx, "id", pos, -1);
+        const size_t blockEnd = tsx.find("</tile>", tagEnd);
+        if (id >= 0 && blockEnd != string::npos) {
+            size_t property = tsx.find("<property ", tagEnd);
+            while (property != string::npos && property < blockEnd) {
+                if (getAttr(tsx, "name", property) == "Resbaladizo" &&
+                    getAttr(tsx, "value", property) == "true") {
+                    honeyTiles.insert(firstGid + id);
+                    break;
+                }
+                property = tsx.find("<property ", property + 1);
+            }
+        }
+        pos = blockEnd == string::npos ? tagEnd : blockEnd;
+    }
+    return honeyTiles;
 }
 
 static bool readTextFile(const string& path, string& out)
@@ -157,6 +185,7 @@ bool Level::load(const string& tmxPath, int levelNumber)
     // Si el tileset no marca ninguna tile como "Plataforma", se usa SOLID_GID
     unordered_map<int, Rectangle> solidTiles =
         readSolidTiles(tsx, firstGid, tileWidth, tileHeight);
+    const unordered_set<int> honeyTiles = readHoneyTiles(tsx, firstGid);
     if (solidTiles.empty()) {
         solidTiles[SOLID_GID] = {0.0f, 0.0f, static_cast<float>(tileWidth),
                                  static_cast<float>(tileHeight)};
@@ -165,6 +194,7 @@ bool Level::load(const string& tmxPath, int levelNumber)
              static_cast<int>(solidTiles.size()));
 
     platforms.clear();
+    honeySurfaces.clear();
     ammoBoxes.clear();
 
     for (int i = 0; i < static_cast<int>(tiles.size()); i++) {  
@@ -175,6 +205,12 @@ bool Level::load(const string& tmxPath, int levelNumber)
 
         const float posX = static_cast<float>(mapColumn * tileWidth);
         const float posY = static_cast<float>(mapRow * tileHeight);
+
+        if (honeyTiles.find(gid) != honeyTiles.end()) {
+            honeySurfaces.push_back({
+                posX, posY, static_cast<float>(tileWidth), static_cast<float>(tileHeight)
+            });
+        }
 
         // Si es suelo sólido
         const auto solid = solidTiles.find(gid);
@@ -277,6 +313,7 @@ void Level::unload()
     }
     tiles.clear();
     platforms.clear();
+    honeySurfaces.clear();
     ammoBoxes.clear(); 
     enemySpawns.clear();
 }
@@ -403,4 +440,29 @@ const Rectangle* Level::checkCollision(Rectangle rect) const
         }
     }
     return nullptr;
+}
+
+float Level::getHoneySurfaceY(Rectangle rect) const
+{
+    const float feet = rect.y + rect.height;
+    for (const Rectangle& honey : honeySurfaces) {
+        const bool overlapX = rect.x + rect.width > honey.x &&
+                              rect.x < honey.x + honey.width;
+        if (overlapX && std::fabs(feet - honey.y) <= 1.0f) {
+            return honey.y;
+        }
+    }
+    return -1.0f;
+}
+
+bool Level::overlapsHoneyAtSurface(Rectangle rect, float surfaceY) const
+{
+    for (const Rectangle& honey : honeySurfaces) {
+        const bool overlapX = rect.x + rect.width > honey.x &&
+                              rect.x < honey.x + honey.width;
+        if (overlapX && std::fabs(honey.y - surfaceY) <= 1.0f) {
+            return true;
+        }
+    }
+    return false;
 }

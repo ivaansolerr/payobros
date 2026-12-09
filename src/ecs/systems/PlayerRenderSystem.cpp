@@ -67,6 +67,7 @@ void unloadSkin(entt::registry &registry, entt::entity entity) {
   for (Texture2D &texture : skin.runTextures) unloadTexture(texture);
   for (Texture2D &texture : skin.hurtTextures) unloadTexture(texture);
   for (Texture2D &texture : skin.climbTextures) unloadTexture(texture);
+  unloadTexture(skin.slideTexture);
 }
 
 AnimationSelection selectAnimation(const entt::registry &registry, entt::entity player) {
@@ -91,6 +92,9 @@ AnimationSelection selectAnimation(const entt::registry &registry, entt::entity 
     // primera mitad: golpe; segunda mitad: mareado
     return {&skin.hurtTextures[hurtTimer > PlayerPhysics::HURT_TIME * 0.5f ? 0 : 1],
             AnimationPose::Idle, false};
+  }
+  if (body.sliding && body.grounded && skin.hasSlide) {
+    return {&skin.slideTexture, AnimationPose::Idle, true};
   }
 
   AnimationPose pose = AnimationPose::Idle;
@@ -290,6 +294,12 @@ PlayerSkin PlayerRenderSystem::LoadSkin(Color color) {
 
   skin.hasHurt = loadOptionalPair(info, "hurt", skin.hurtTextures);
   skin.hasClimb = loadOptionalPair(info, "climb", skin.climbTextures);
+  const std::string slidePath = std::string("src/assets/characters/") + info.folder + "/" +
+                                info.prefix + "_slide.png";
+  if (FileExists(slidePath.c_str())) {
+    skin.slideTexture = loadCharacterTexture(slidePath);
+    skin.hasSlide = skin.slideTexture.id != 0;
+  }
   return skin;
 }
 

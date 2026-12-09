@@ -1,4 +1,5 @@
 @echo off
+setlocal EnableDelayedExpansion
 if not defined VCPKG_ROOT (
 	for /f "delims=" %%I in ('where vcpkg 2^>nul') do (
 		set "VCPKG_ROOT=%%~dpI"
@@ -15,6 +16,12 @@ if not exist "%VCPKG_INSTALLED%\include\box2d\box2d.h" (
 	echo Instala Box2D con: vcpkg install box2d:x64-mingw-dynamic
 	exit /b 1
 )
-g++ -std=c++17 src/main.cpp src/core/*.cpp src/entities/*.cpp src/levels/*.cpp src/objects/*.cpp src/objects/weapons/*.cpp src/states/*.cpp -Isrc -I"%VCPKG_INSTALLED%\include" -L"%VCPKG_INSTALLED%\lib" -lraylib -lbox2d -lopengl32 -lgdi32 -lwinmm -o game.exe
+set "SOURCES="
+for /R src %%f in (*.cpp) do set "SOURCES=!SOURCES! "%%f""
+if not defined SOURCES (
+	echo No se encontraron archivos .cpp en src
+	exit /b 1
+)
+g++ -std=c++17 !SOURCES! -Isrc -Ivendor\include -I"%VCPKG_INSTALLED%\include" -L"%VCPKG_INSTALLED%\lib" -lraylib -lbox2d -lopengl32 -lgdi32 -lwinmm -o game.exe
 if errorlevel 1 exit /b %errorlevel%
 game.exe
