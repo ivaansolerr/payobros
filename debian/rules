@@ -3,8 +3,17 @@
 %:
 	dh $@
 
+override_dh_auto_clean:
+	rm -rf build build-cmake game
+
+override_dh_auto_configure:
+	cmake -S . -B build-cmake -DCMAKE_BUILD_TYPE=Release
+
+override_dh_auto_build:
+	cmake --build build-cmake --parallel
+
 override_dh_auto_install:
-	$(MAKE) install DESTDIR=$(CURDIR)/debian/payobros PREFIX=/usr
 	mkdir -p $(CURDIR)/debian/payobros/usr/games
-	mv $(CURDIR)/debian/payobros/usr/bin/payobros $(CURDIR)/debian/payobros/usr/games/payobros
-	rmdir $(CURDIR)/debian/payobros/usr/bin
+	install -m 755 game $(CURDIR)/debian/payobros/usr/games/payobros
+	install -d $(CURDIR)/debian/payobros/usr/share/payobros
+	cp -r src/assets $(CURDIR)/debian/payobros/usr/share/payobros/
