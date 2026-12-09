@@ -1,0 +1,64 @@
+<p><strong>MayoBros</strong> es un juego de plataformas y acción 2D con física en el que dos botellas de salsa, <strong>Mayo</strong> y <strong>Ketchup</strong>, se abren paso por una cocina gigante. Salta entre encimeras, trepa por utensilios colgantes, resbala por la miel y defiéndete de la comida enfadada con olivas, guisantes y un cuchillo de carnicero. Se puede jugar <strong>solo o en cooperativo local para dos personas</strong>.</p>
+<p class="text-center"><em>Juega directamente en el navegador (sin instalar nada) o descarga la versión para Windows o Linux. Todas las versiones son el mismo juego.</em></p>
+
+<p class="text-center">__________________________________________________________</p>
+
+<h2 class="text-center">El juego</h2>
+<p>Cada nivel es un escenario de cocina dibujado con tiles: encimeras de mármol, armarios, fogones y ollas calientes. El objetivo es recorrerlo sin quedarte sin corazones: cada jugador empieza con <strong>3 corazones</strong> y cualquier contacto con un enemigo te hace daño y te empuja hacia atrás.</p>
+<ul>
+  <li><strong>Plataformas con física real:</strong> el movimiento, los saltos y los proyectiles usan un motor de física (Box2D), así que las balas rebotan de verdad.</li>
+  <li><strong>Cuerdas con utensilios:</strong> cuélgate de ellas y trepa. Cada cuerda termina en un utensilio distinto: espátula, cucharón, espumadera o cortapizzas.</li>
+  <li><strong>Miel pegajosa:</strong> hay superficies de miel por las que te deslizas más rápido.</li>
+  <li><strong>Munición limitada:</strong> cada arma de fuego tiene cargador. Recoge las cajas de aceitunas y de guisantes repartidas por el nivel para recargar.</li>
+  <li><strong>Dos personajes jugables:</strong> elige entre Mayo y Ketchup en la pantalla <em>Aspectos</em> del menú.</li>
+  <li><strong>Progreso guardado:</strong> los niveles 2 y 3 se desbloquean al superar el anterior (en la versión de escritorio el progreso se guarda en <code>progress.dat</code>).</li>
+</ul>
+
+<p class="text-center">__________________________________________________________</p>
+
+<h2 class="text-center">Controles</h2>
+<p class="text-center">[[IMAGEN: panel_controles.png]]</p>
+<p>En el modo de dos jugadores, el <strong>jugador 1 (rojo)</strong> usa <code>A</code>/<code>D</code>/<code>Espacio</code> y el ratón, y el <strong>jugador 2 (azul)</strong> usa las flechas. Cada uno tiene su propia barra de corazones. El arma, la recarga y los disparos los controla el jugador 1; el jugador 2 se encarga de moverse y trepar.</p>
+<p><em>Versión web:</em> haz clic dentro del juego una vez para que reciba el teclado. <code>F11</code> no funciona en el navegador; usa el botón de pantalla completa de la esquina inferior derecha.</p>
+
+<p class="text-center">__________________________________________________________</p>
+
+<h2 class="text-center">Arsenal</h2>
+<p class="text-center">[[IMAGEN: panel_arsenal.png]]</p>
+
+<p class="text-center">__________________________________________________________</p>
+
+<h2 class="text-center">Enemigos</h2>
+<p class="text-center">[[IMAGEN: panel_enemigos.png]]</p>
+
+<p class="text-center">__________________________________________________________</p>
+
+<h2 class="text-center">Descargas</h2>
+<ul>
+  <li><strong>Jugar en el navegador:</strong> la forma más rápida, pulsa el botón de arriba. Necesita un navegador moderno con WebAssembly (Chrome, Edge, Firefox, Safari).</li>
+  <li><strong>Windows (.zip):</strong> descomprime <em>toda</em> la carpeta y ejecuta <code>MayoBros.exe</code>. No hace falta instalar nada más. Windows puede mostrar un aviso de SmartScreen porque el ejecutable no está firmado: pulsa <em>Más información → Ejecutar de todas formas</em>.</li>
+  <li><strong>Linux (.deb):</strong> para Debian, Ubuntu y derivadas (64 bits). Instálalo con <code>sudo apt install ./payobros_1.0_amd64.deb</code> y arranca con el comando <code>payobros</code>.</li>
+</ul>
+<p>Requisitos de escritorio: tarjeta gráfica con OpenGL 3.3, teclado y ratón. Pantalla recomendada: 960×640 o superior (la ventana es redimensionable).</p>
+
+<p class="text-center">__________________________________________________________</p>
+
+<h2 class="text-center">Por dentro</h2>
+<p>MayoBros es un proyecto de la asignatura <em>Desarrollo Colaborativo de Aplicaciones</em>, desarrollado en equipo con un flujo de trabajo profesional:</p>
+<ul>
+  <li><strong>Lenguaje y motor:</strong> C++17 con <a href="https://www.raylib.com/">raylib</a> 5.5 para gráficos, ventana y entrada; <a href="https://box2d.org/">Box2D</a> 2.4.1 para la física.</li>
+  <li><strong>Arquitectura ECS:</strong> entidades, componentes y sistemas con <a href="https://github.com/skypjack/entt">EnTT</a> (movimiento, render, armas, enemigos, cuerdas, HUD…) y una máquina de estados para menú, partida, pausa y fin de juego.</li>
+  <li><strong>Niveles:</strong> diseñados con <a href="https://www.mapeditor.org/">Tiled</a> (archivos <code>.tmx</code>) y cargados en tiempo de ejecución.</li>
+  <li><strong>Multiplataforma:</strong> CMake para Windows y Linux, paquete <code>.deb</code> para Debian/Ubuntu y versión web con <a href="https://emscripten.org/">Emscripten</a> (WebAssembly).</li>
+  <li><strong>Flujo de equipo:</strong> GitHub Flow con una rama <code>develop</code> intermedia, Pull Requests revisadas, publicación automática con GitHub Actions y seguimiento de errores con GitHub Issues.</li>
+</ul>
+
+<p class="text-center">__________________________________________________________</p>
+
+<h2 class="text-center">Créditos</h2>
+<ul>
+  <li><strong>Equipo de desarrollo:</strong> [ESCRIBE AQUÍ LOS NOMBRES DEL EQUIPO]</li>
+  <li><strong>Personajes base:</strong> <em>Platformer Characters 1</em> de <a href="https://kenney.nl/">Kenney</a> (licencia CC0).</li>
+  <li><strong>Bibliotecas:</strong> raylib (licencia zlib), Box2D (licencia MIT) y EnTT (licencia MIT).</li>
+</ul>
+<p class="text-center">¿Has encontrado un error o tienes una idea? Cuéntanoslo en los comentarios. ¡Gracias por jugar!</p>

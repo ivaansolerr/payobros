@@ -6,10 +6,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Generar el ejecutable 'game' (o 'game.exe') en la raíz del proyecto
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
-foreach(CONFIG_TYPE DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
-    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${CONFIG_TYPE} "${CMAKE_CURRENT_SOURCE_DIR}")
-endforeach()
+# (En la build web, Emscripten deja los archivos en el directorio de build)
+if(NOT EMSCRIPTEN)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    foreach(CONFIG_TYPE DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
+        set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${CONFIG_TYPE} "${CMAKE_CURRENT_SOURCE_DIR}")
+    endforeach()
+endif()
 
 include(FetchContent)
 
@@ -75,7 +78,23 @@ endif()
 # ==============================================================================
 target_link_libraries(game PRIVATE raylib box2d)
 
-if(WIN32)
+if(EMSCRIPTEN)
+    # Build web (HTML5/WebAssembly). Los assets se empaquetan en el .data
+    # con la misma ruta relativa que usa el juego: src/assets/...
+    set(CMAKE_EXECUTABLE_SUFFIX ".html")
+    set_target_properties(game PROPERTIES OUTPUT_NAME "index")
+    target_link_options(game PRIVATE
+        -sUSE_GLFW=3
+        -sASYNCIFY                  # permite mantener el while() de main.cpp
+        -sASYNCIFY_STACK_SIZE=65536
+        -sALLOW_MEMORY_GROWTH=1
+        -sINITIAL_MEMORY=134217728
+        -sSTACK_SIZE=1048576
+        -sFORCE_FILESYSTEM=1
+        -sEXIT_RUNTIME=0
+        "--preload-file=${CMAKE_CURRENT_SOURCE_DIR}/src/assets@/src/assets"
+        "--shell-file=${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html")
+elseif(WIN32)
     target_link_libraries(game PRIVATE opengl32 gdi32 winmm)
     if(MINGW)
         target_link_options(game PRIVATE -static-libgcc -static-libstdc++)

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>MayoBros</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #1b1410; overflow: hidden;
+                 font-family: sans-serif; color: #f3e6cf; }
+    #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+    canvas { display: block; outline: none; background: #000;
+             width: 100vw; height: 100vh; }
+    #loading { position: fixed; inset: 0; display: flex; flex-direction: column;
+               align-items: center; justify-content: center; gap: 14px; background: #1b1410; }
+    #loading h1 { margin: 0; font-size: 28px; letter-spacing: 1px; }
+    progress { width: min(60vw, 360px); height: 14px; }
+    #status { font-size: 14px; opacity: .8; }
+  </style>
+</head>
+<body>
+  <div id="loading">
+    <h1>MayoBros</h1>
+    <progress id="progress" value="0" max="100"></progress>
+    <div id="status">Cargando...</div>
+  </div>
+  <div id="wrap">
+    <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+  </div>
+  <script>
+    var statusEl = document.getElementById('status');
+    var progressEl = document.getElementById('progress');
+    var loadingEl = document.getElementById('loading');
+    var canvas = document.getElementById('canvas');
+    var Module = {
+      canvas: canvas,
+      print: function (t) { console.log(t); },
+      printErr: function (t) { console.warn(t); },
+      setStatus: function (text) {
+        if (!text) { loadingEl.style.display = 'none'; canvas.focus(); return; }
+        var m = text.match(/([^(]+)\((\d+(\.\d+)?)\/(\d+)\)/);
+        if (m) { progressEl.value = (+m[2]) * 100; progressEl.max = (+m[4]) * 100; }
+        statusEl.textContent = text;
+      },
+      monitorRunDependencies: function () {}
+    };
+    // Evita que las flechas/espacio desplacen la página dentro del iframe de itch.io
+    window.addEventListener('keydown', function (e) {
+      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].indexOf(e.key) > -1) e.preventDefault();
+    }, { passive: false });
+    canvas.addEventListener('click', function () { canvas.focus(); });
+    window.addEventListener('error', function () { statusEl.textContent = 'Error al cargar el juego'; });
+  </script>
+  {{{ SCRIPT }}}
+</body>
+</html>

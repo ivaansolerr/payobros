@@ -22,3 +22,5 @@ progress.dat
 raylib-5.0.zip
 __pycache__/
 
+dist/
+build-web/
