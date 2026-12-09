@@ -41,6 +41,7 @@ PlayState::~PlayState()
     UnloadTexture(background);
   }
   renderSystem.UnloadTextures();
+  hudSystem.Unload();
   for (WeaponVisualEntry& entry : weaponVisuals) {
     if (entry.visual.texture.id != 0) {
       UnloadTexture(entry.visual.texture);
@@ -171,6 +172,7 @@ void PlayState::init() {
   // La pared es el propio nivel: se mueve igual que las tiles (se repite si el nivel es más largo)
   backgroundParallax = 1.0f;
   renderSystem.LoadTextures();
+  hudSystem.Load();
   for (WeaponVisualEntry& entry : weaponVisuals) {
     if (entry.visual.texture.id == 0) {
       entry.visual.texture = LoadTexture(entry.visual.texturePath);
@@ -519,19 +521,27 @@ void PlayState::render() {
   // UI
   if (!gameOver) {
 
-    // De momento el HUD enseña el arma del jugador 1
-    const PlayerArsenal &arsenal = arsenals[0];
-    HudWeaponInfo weaponInfo;
-    weaponInfo.melee = arsenal.current == WeaponType::Knife;
-    weaponInfo.name = weaponInfo.melee ? "Cuchillo"
-                    : arsenal.current == WeaponType::Bouncing ? "Rebotadora" : "Recta";
-    if (!weaponInfo.melee) {
-      const Gun &gun = registry.get<Gun>(gunFor(arsenal.current));
-      weaponInfo.ammo = gun.ammo;
-      weaponInfo.magazineCapacity = gun.config.magazineCapacity;
-      weaponInfo.reloading = gun.reloadRemaining > 0.0f;
+    HudPlayerInfo hudPlayers[2];
+    for (int i = 0; i < arsenalCount; ++i) {
+      const PlayerArsenal &arsenal = arsenals[i];
+      HudPlayerInfo &info = hudPlayers[i];
+      info.player = arsenal.player;
+      HudWeaponInfo &weapon = info.weapon;
+      weapon.melee = arsenal.current == WeaponType::Knife;
+      weapon.name = weapon.melee ? "Cuchillo"
+                  : arsenal.current == WeaponType::Bouncing ? "Guisantes" : "Aceitunas";
+      const WeaponVisualConfig *visual = getWeaponVisual(arsenal.current);
+      weapon.icon = visual != nullptr ? &visual->texture : nullptr;
+      if (!weapon.melee) {
+        const Gun &gun = registry.get<Gun>(gunFor(arsenal.current));
+        weapon.ammo = gun.ammo;
+        weapon.magazineCapacity = gun.config.magazineCapacity;
+        weapon.reloading = gun.reloadRemaining > 0.0f;
+        weapon.ammoIcon = arsenal.current == WeaponType::Bouncing ? &peaBulletTexture
+                                                                  : &oliveBulletTexture;
+      }
     }
-    hudSystem.Render(registry, player1, player2, numPlayers, screenWidth, currentLevel,
-                     enemiesSpawned, weaponInfo);
+    hudSystem.Render(registry, hudPlayers, arsenalCount, screenWidth, GetScreenHeight(),
+                     currentLevel, enemiesSpawned);
   }
 }
