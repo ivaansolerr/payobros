@@ -11,11 +11,8 @@ compile_commands.json
 *.a
 
 # Ejecutables y empaquetados
-game
-game.exe
-MayoBros
-MayoBros.exe
-payobros.exe
+mayobros
+mayobros.exe
 *.deb
 
 # Datos locales y temporales

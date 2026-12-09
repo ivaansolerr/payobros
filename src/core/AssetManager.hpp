@@ -7,8 +7,8 @@
 #include <unordered_map>
 #include <vector>
 
-#ifndef PAYOBROS_ASSET_DIR
-#define PAYOBROS_ASSET_DIR "/usr/share/payobros/assets"
+#ifndef MAYOBROS_ASSET_DIR
+#define MAYOBROS_ASSET_DIR "/usr/share/mayobros/assets"
 #endif
 
 // El gestor es dueño de los recursos hasta unloadAll(), que se llama antes de
@@ -63,10 +63,10 @@ public:
         if (path.rfind(sourcePrefix, 0) == 0) {
             const fs::path relative = path.substr(std::char_traits<char>::length(sourcePrefix));
             const fs::path executableAssets =
-                fs::path(GetApplicationDirectory()) / "../share/payobros/assets" / relative;
+                fs::path(GetApplicationDirectory()) / "../share/mayobros/assets" / relative;
             if (fs::exists(executableAssets)) return executableAssets.lexically_normal().string();
 
-            const fs::path installed = fs::path(PAYOBROS_ASSET_DIR) / relative;
+            const fs::path installed = fs::path(MAYOBROS_ASSET_DIR) / relative;
             if (fs::exists(installed)) return installed.string();
         }
         return path;
