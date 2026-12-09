@@ -91,6 +91,7 @@ if(EMSCRIPTEN)
         -sINITIAL_MEMORY=134217728
         -sSTACK_SIZE=1048576
         -sFORCE_FILESYSTEM=1
+        -lidbfs.js                   # guardado persistente (IndexedDB)
         -sEXIT_RUNTIME=0
         "--preload-file=${CMAKE_CURRENT_SOURCE_DIR}/src/assets@/src/assets"
         "--shell-file=${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html")
