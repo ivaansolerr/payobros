@@ -226,11 +226,23 @@ void WeaponSystem::RenderMelee(const entt::registry &registry) {
       });
 }
 
+namespace {
+// Pasa del cargador extra al puesto solo las balas gastadas
+void finishReload(Gun &gun) {
+  const int missing = gun.config.magazineCapacity - gun.ammo;
+  const int moved = missing < gun.reserve ? missing : gun.reserve;
+  gun.ammo += moved;
+  gun.reserve -= moved;
+}
+}  // namespace
+
 entt::entity WeaponSystem::CreateGun(entt::registry &registry, const WeaponConfig &config) {
   entt::entity gun = registry.create();
   Gun &data = registry.emplace<Gun>(gun);
   data.config = config;
+  // Empieza con el cargador lleno y un cargador extra lleno
   data.ammo = config.magazineCapacity;
+  data.reserve = config.magazineCapacity;
   return gun;
 }
 
@@ -257,22 +269,29 @@ void WeaponSystem::TryFire(entt::registry &registry, entt::entity gun, b2World &
 
 void WeaponSystem::Reload(entt::registry &registry, entt::entity gun) {
   Gun &data = registry.get<Gun>(gun);
-  if (data.ammo >= data.config.magazineCapacity || data.reloadRemaining > 0.0f) {
+  // No recarga si no ha gastado balas, si ya está recargando o si el extra está vacío
+  if (data.ammo >= data.config.magazineCapacity || data.reloadRemaining > 0.0f ||
+      data.reserve <= 0) {
     return;
   }
 
   if (data.config.reloadDuration <= 0.0f) {
-    data.ammo = data.config.magazineCapacity;
+    finishReload(data);
     return;
   }
 
   data.reloadRemaining = data.config.reloadDuration;
 }
 
+bool WeaponSystem::CanRefill(const entt::registry &registry, entt::entity gun) {
+  const Gun &data = registry.get<Gun>(gun);
+  return data.reserve < data.config.magazineCapacity;
+}
+
 void WeaponSystem::Refill(entt::registry &registry, entt::entity gun) {
+  // Una caja llena el cargador extra
   Gun &data = registry.get<Gun>(gun);
-  data.ammo = data.config.magazineCapacity;
-  data.reloadRemaining = 0.0f;
+  data.reserve = data.config.magazineCapacity;
 }
 
 void WeaponSystem::UpdateGuns(entt::registry &registry, float deltaTime) {
@@ -283,7 +302,7 @@ void WeaponSystem::UpdateGuns(entt::registry &registry, float deltaTime) {
       gun.reloadRemaining -= deltaTime;
       if (gun.reloadRemaining <= 0.0f) {
         gun.reloadRemaining = 0.0f;
-        gun.ammo = gun.config.magazineCapacity;
+        finishReload(gun);
       }
     }
   });

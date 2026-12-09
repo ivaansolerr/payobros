@@ -2,6 +2,7 @@
 
 #include "ecs/components/WeaponComponents.hpp"
 #include <entt/entt.hpp>
+#include <functional>
 #include <vector>
 
 // Dueño: nivel y colisiones (pisotón, daño, impactos de balas, recogidas)
@@ -11,7 +12,9 @@ public:
   void PlayersVsEnemies(entt::registry &registry);
 
   // Destruye las cajas tocadas por un jugador vivo y devuelve su tipo de munición
-  std::vector<AmmoType> CollectAmmo(entt::registry &registry);
+  // Un jugador vivo que toca una caja la coge solo si `take(jugador, tipo)` devuelve true
+  void CollectAmmo(entt::registry &registry,
+                   const std::function<bool(entt::entity, AmmoType)> &take);
 
   // Los enemigos dentro de un tajo activo del cuchillo mueren
   void MeleeHits(entt::registry &registry);

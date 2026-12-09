@@ -22,7 +22,10 @@ public:
   static void TryFire(entt::registry &registry, entt::entity gun, b2World &world,
                       Vector2 origin, Vector2 direction, bool trigger);
   static void Reload(entt::registry &registry, entt::entity gun);
+  // Llena el cargador extra (caja de munición)
   static void Refill(entt::registry &registry, entt::entity gun);
+  // false si el cargador extra ya está lleno
+  static bool CanRefill(const entt::registry &registry, entt::entity gun);
   void UpdateGuns(entt::registry &registry, float deltaTime);
   void Update(entt::registry &registry, float deltaTime, const Level &level, Rectangle cameraView);
   void Render(const entt::registry &registry);

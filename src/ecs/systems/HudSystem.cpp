@@ -69,21 +69,20 @@ const Texture2D &HudSystem::portraitOf(const entt::registry &registry,
 
 void HudSystem::drawPlayerPanel(const entt::registry &registry, const HudPlayerInfo &info,
                                 int index, Rectangle panel, float scale) const {
-  // Una sola línea: cabeza · arma · munición. J1 alineado a la izquierda y J2 a la derecha.
+  // Línea principal: cabeza · arma · balas puestas (número + barra) · cargador extra.
+  // Debajo, un aviso corto que explica qué se puede hacer (recargar, recargando, sin balas).
+  // J1 se alinea a la izquierda y J2 a la derecha.
   const bool alive = registry.get<PlayerStatus>(info.player).alive;
   const HudWeaponInfo &weapon = info.weapon;
+  const bool gun = alive && !weapon.melee;
   const float cy = panel.y + panel.height / 2.0f;
   const float headH = 26.0f * scale;
-  const float textSize = 15.0f * scale;
+  const float bigText = 17.0f * scale;
+  const float smallText = 12.0f * scale;
   const float gap = 6.0f * scale;
   const Texture2D &face = portraitOf(registry, info.player);
 
-  const char *ammo = !alive          ? "K.O."
-                   : weapon.melee    ? ""
-                   : weapon.reloading ? "..."
-                                      : TextFormat("%d/%d", weapon.ammo, weapon.magazineCapacity);
-  std::string ammoText = ammo;  // TextFormat reutiliza su búfer
-
+  // Anchos de cada pieza para colocar la franja
   float iconW = 0.0f, iconH = 0.0f;
   if (alive && weapon.icon != nullptr && weapon.icon->id != 0) {
     const float boxW = 30.0f * scale, boxH = 17.0f * scale;
@@ -92,8 +91,20 @@ void HudSystem::drawPlayerPanel(const entt::registry &registry, const HudPlayerI
     iconW = iconH * aspect;
   }
   const float headW = face.id != 0 ? headH * face.width / (face.height * 0.5f) : 0.0f;
-  const float textW = ammoText.empty() ? 0.0f : UiTheme::textWidth(ammoText.c_str(), textSize);
-  const float total = headW + (iconW > 0 ? gap + iconW : 0) + (textW > 0 ? gap + textW : 0);
+  const std::string ammoText = gun ? std::to_string(weapon.ammo) : (alive ? "" : "K.O.");
+  const std::string extraText = "+" + std::to_string(weapon.reserve);
+  const float ammoW = UiTheme::textWidth("20", bigText);  // ancho fijo: no baila al disparar
+  const float barW = 34.0f * scale;
+  const float magW = 9.0f * scale, magH = 17.0f * scale;
+  const float extraW = UiTheme::textWidth("+20", smallText);
+
+  float total = headW;
+  if (iconW > 0) total += gap + iconW;
+  if (gun) {
+    total += gap + ammoW + 4.0f * scale + barW + gap * 2 + magW + 4.0f * scale + extraW;
+  } else if (!ammoText.empty()) {
+    total += gap + UiTheme::textWidth(ammoText.c_str(), bigText);
+  }
 
   // Franja oscura translúcida para que se lea sobre cualquier fondo
   const float padX = 8.0f * scale;
@@ -107,8 +118,80 @@ void HudSystem::drawPlayerPanel(const entt::registry &registry, const HudPlayerI
     UiTheme::drawTextureCentered(*weapon.icon, {x + iconW / 2.0f, cy}, {iconW, iconH});
     x += iconW + gap;
   }
-  if (textW > 0) {
-    drawSmallText(ammoText.c_str(), x, cy - textSize * 0.55f, textSize);
+  if (!gun) {
+    if (!ammoText.empty()) drawSmallText(ammoText.c_str(), x, cy - bigText * 0.55f, bigText);
+    return;
+  }
+
+  const Color cream = UiTheme::CREAM;
+  const Color outline = {70, 38, 14, 255};
+  const Color empty = {70, 45, 30, 160};
+  const Color warn = {230, 70, 50, 255};
+  const int cap = std::max(1, weapon.magazineCapacity);
+
+  // Balas en el arma: número grande (rojo si está vacía) y barra del cargador puesto.
+  // Mientras recarga la barra se llena con el progreso.
+  const std::string &n = ammoText;
+  const float nW = UiTheme::textWidth(n.c_str(), bigText);
+  if (weapon.ammo == 0 && !weapon.reloading) {
+    const Vector2 at = {x + ammoW - nW, cy - bigText * 0.55f};
+    UiTheme::drawText(n.c_str(), {at.x + 1.5f, at.y + 1.5f}, bigText, outline);
+    UiTheme::drawText(n.c_str(), at, bigText, warn);
+  } else {
+    drawSmallText(n.c_str(), x + ammoW - nW, cy - bigText * 0.55f, bigText);
+  }
+  x += ammoW + 4.0f * scale;
+  const Rectangle bar = {x, cy - 4.0f * scale, barW, 8.0f * scale};
+  DrawRectangleRounded(bar, 1.0f, 6, empty);
+  const float fill = weapon.reloading ? weapon.reloadProgress
+                                      : static_cast<float>(weapon.ammo) / cap;
+  if (fill > 0.0f) {
+    DrawRectangleRounded({bar.x, bar.y, bar.width * fill, bar.height}, 1.0f, 6,
+                         weapon.reloading ? Color{150, 200, 120, 255} : cream);
+  }
+  DrawRectangleRoundedLinesEx(bar, 1.0f, 6, 1.5f, outline);
+  x += barW + gap * 2;
+
+  // Cargador extra: cargador dibujado que se vacía, con sus balas al lado
+  const Rectangle mag = {x, cy - magH / 2.0f, magW, magH};
+  DrawRectangleRounded(mag, 0.3f, 4, empty);
+  const float magFill = static_cast<float>(weapon.reserve) / cap;
+  if (magFill > 0.0f) {
+    const float h = (magH - 2.0f * scale) * magFill;
+    DrawRectangleRounded({mag.x + 1.0f * scale, mag.y + magH - 1.0f * scale - h,
+                          magW - 2.0f * scale, h},
+                         0.3f, 4, Color{230, 190, 90, 255});
+  }
+  DrawRectangleRoundedLinesEx(mag, 0.3f, 4, 1.5f, outline);
+  x += magW + 4.0f * scale;
+  drawSmallText(extraText.c_str(), x, cy - smallText * 0.55f, smallText);
+
+  // Aviso bajo la franja
+  std::string hint;
+  bool urgent = false;
+  if (weapon.reloading) {
+    hint = "Recargando...";
+  } else if (weapon.ammo == 0 && weapon.reserve == 0) {
+    hint = "Sin balas: coge una caja";
+    urgent = true;
+  } else if (weapon.ammo < cap && weapon.reserve > 0) {
+    const int moved = std::min(cap - weapon.ammo, weapon.reserve);
+    hint = std::string(weapon.reloadKey) + ": recargar (+" + std::to_string(moved) + ")";
+    urgent = weapon.ammo == 0;
+  } else if (weapon.reserve < cap) {
+    hint = "Caja: llena el extra";
+  }
+  if (!hint.empty()) {
+    // Pastilla oscura con texto plano: con contorno no se lee a este tamaño
+    const float hintSize = 13.0f * scale;
+    const float hw = UiTheme::textWidth(hint.c_str(), hintSize);
+    const float hp = 6.0f * scale;
+    const float hy = panel.y + panel.height + 3.0f * scale;
+    const float hx = index == 0 ? left : left + total + 2 * padX - hw - 2 * hp;
+    DrawRectangleRounded({hx, hy, hw + 2 * hp, hintSize + 4.0f * scale}, 0.5f, 8,
+                         urgent ? Color{120, 20, 16, 170} : Color{40, 22, 10, 140});
+    UiTheme::drawText(hint.c_str(), {hx + hp, hy + 2.0f * scale}, hintSize,
+                      urgent ? Color{255, 225, 210, 255} : cream);
   }
 }
 

@@ -274,7 +274,7 @@ void PlayState::init() {
   straightConfig.projectile.sprite = &oliveBulletTexture;
   straightConfig.projectile.rotateWithVelocity = true;  // el pimiento va delante
   WeaponConfig bouncingConfig = {};
-  bouncingConfig.magazineCapacity = 10;
+  bouncingConfig.magazineCapacity = 20;
   bouncingConfig.projectile.behavior = ProjectileBehavior::Bouncing;
   bouncingConfig.projectile.speed = 450.0f;
   bouncingConfig.projectile.gravity = 900.0f;
@@ -383,14 +383,22 @@ void PlayState::update(float deltaTime) {
 
     collisionSystem.PlayersVsEnemies(registry);
 
-    // Cada tarro recarga su arma: olivas -> straightGun, guisantes -> bouncingGun
-    for (AmmoType type : collisionSystem.CollectAmmo(registry)) {
-      if (type == AmmoType::Peas) {
-        WeaponSystem::Refill(registry, bouncingGun);
-      } else {
-        WeaponSystem::Refill(registry, straightGun);
+    // Cada caja llena el cargador extra de su arma (olivas -> straightGun,
+    // guisantes -> bouncingGun). Solo la coge quien lleva esa arma y si el extra no está lleno.
+    collisionSystem.CollectAmmo(registry, [&](entt::entity player, AmmoType type) {
+      const WeaponType weapon =
+          type == AmmoType::Peas ? WeaponType::Bouncing : WeaponType::Straight;
+      for (int i = 0; i < arsenalCount; ++i) {
+        const PlayerArsenal &arsenal = arsenals[i];
+        if (arsenal.player != player) continue;
+        const bool carries = std::find(arsenal.slots.begin(), arsenal.slots.end(), weapon) !=
+                             arsenal.slots.end();
+        if (!carries || !WeaponSystem::CanRefill(registry, gunFor(weapon))) return false;
+        WeaponSystem::Refill(registry, gunFor(weapon));
+        return true;
       }
-    }
+      return false;
+    });
 
     const bool p2Dead = (numPlayers >= 2 && !isAlive(player2));
     
@@ -536,6 +544,10 @@ void PlayState::render() {
         const Gun &gun = registry.get<Gun>(gunFor(arsenal.current));
         weapon.ammo = gun.ammo;
         weapon.magazineCapacity = gun.config.magazineCapacity;
+        weapon.reserve = gun.reserve;
+        weapon.reloadProgress = gun.config.reloadDuration > 0.0f
+            ? 1.0f - gun.reloadRemaining / gun.config.reloadDuration : 1.0f;
+        weapon.reloadKey = arsenal.reloadKey == KEY_COMMA ? "Coma" : "R";
         weapon.reloading = gun.reloadRemaining > 0.0f;
         weapon.ammoIcon = arsenal.current == WeaponType::Bouncing ? &peaBulletTexture
                                                                   : &oliveBulletTexture;

@@ -10,6 +10,9 @@ struct HudWeaponInfo {
   bool melee = false;  // el cuerpo a cuerpo no tiene munición
   int ammo = 0;
   int magazineCapacity = 0;
+  int reserve = 0;  // balas del cargador extra
+  float reloadProgress = 0.0f;  // 0..1 mientras recarga
+  const char *reloadKey = "";   // tecla de recargar, para el aviso
   bool reloading = false;
   const Texture2D *icon = nullptr;      // dibujo del arma
   const Texture2D *ammoIcon = nullptr;  // bala (aceituna o guisante)
