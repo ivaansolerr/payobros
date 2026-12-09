@@ -31,7 +31,6 @@ enum class AmmoType {
 struct AmmoBox {
     Rectangle bounds;
     int gid;         // Para saber qué tile dibujar
-    bool active = true;
     AmmoType type = AmmoType::Olives;
 };
 
@@ -48,6 +47,7 @@ public:
     void clearPhysicsBodies(b2World& world);
 
     void render() const;
+    void renderAmmoBox(Rectangle bounds, AmmoType type, int gid) const;
 
     // Devuelve un puntero a la primera plataforma con la que colisione rect, o nullptr si no colisiona
     const Rectangle* checkCollision(Rectangle rect) const;

@@ -1,11 +1,19 @@
 #pragma once
 #include "core/GameState.hpp"
-#include "entities/Player.hpp"
-#include "entities/Enemy.hpp"
 #include "entities/Rope.hpp"
-#include "objects/weapons/Weapon.hpp"
-#include "objects/weapons/MeleeWeapon.hpp"
+#include "ecs/components/GunComponents.hpp"
 #include "levels/Level.hpp"
+#include "ecs/components/Components.hpp"
+#include "ecs/systems/ClimbSystem.hpp"
+#include "ecs/systems/HudSystem.hpp"
+#include "ecs/systems/CollisionSystem.hpp"
+#include "ecs/systems/EnemySystem.hpp"
+#include "ecs/systems/PlayerInputSystem.hpp"
+#include "ecs/systems/PlayerRenderSystem.hpp"
+#include "ecs/systems/PlayerSystem.hpp"
+#include "ecs/systems/RenderSystem.hpp"
+#include "ecs/systems/WeaponSystem.hpp"
+#include <entt/entt.hpp>
 #include <box2d/box2d.h>
 #include <raylib.h>
 #include <vector>
@@ -36,38 +44,41 @@ public:
 
 private:
     b2World physicsWorld;
+
+    // ECS: va DESPUÉS de physicsWorld. Los miembros se destruyen en orden inverso
+    // y los componentes que guarden un b2Body* necesitan que el mundo siga vivo.
+    entt::registry registry;
+    EnemySystem enemySystem;
+    PlayerSystem playerSystem;
+    PlayerInputSystem playerInputSystem;
+    ClimbSystem climbSystem;
+    WeaponSystem weaponSystem;
+    CollisionSystem collisionSystem;
+    RenderSystem renderSystem;
+    PlayerRenderSystem playerRenderSystem;
+    HudSystem hudSystem;
+
     float physicsAccumulator = 0.0f;
     int numPlayers = 1;
     int currentLevel = 1;
 
-    Player player1;
-    Player player2;
-    vector<Enemy> enemies;
-    vector<Rope> ropes;
-    Weapon weapon1;
-    Weapon weapon2;
-    MeleeWeapon knife;
-    Weapon enemyWeapon;
-    Weapon* selectedWeapon = &weapon1;
-    WeaponConfig straightWeaponConfig = {};
-    WeaponConfig bouncingWeaponConfig = {};
+    entt::entity player1 = entt::null;
+    entt::entity player2 = entt::null;
+
+    bool isAlive(entt::entity player) const;
+    Rectangle boundsOf(entt::entity player) const;
+    Vector2 centerOf(entt::entity player) const;
+    int enemiesSpawned = 0;
+    entt::entity straightGun = entt::null;   // lanza-olivas
+    entt::entity bouncingGun = entt::null;   // lanza-guisantes
+    entt::entity enemyGun = entt::null;
+    entt::entity selectedGun = entt::null;
     Texture2D oliveBulletTexture = {};  // bala del lanza-olivas
     Texture2D peaBulletTexture = {};    // bala del lanza-guisantes
     Level level;
     Texture2D background = {};          // fondo con parallax
     float backgroundParallax = 0.3f;    // 0 = fijo en pantalla, 1 = pegado al nivel
 
-    // Cuerdas dibujadas como utensilios colgados: gancho + mango repetido + cabeza
-    struct UtensilSprite {
-        Texture2D hook = {};
-        Texture2D handle = {};
-        Texture2D head = {};
-    };
-    static constexpr int UTENSIL_COUNT = 4;
-    UtensilSprite utensils[UTENSIL_COUNT];
-    void loadUtensils();
-    void unloadUtensils();
-    void drawRope(const Rope& rope) const;
     // Añadir aquí el arte y las proporciones; Player se ocupa del renderizado.
     std::vector<WeaponVisualEntry> weaponVisuals = {
         // Lanza-olivas: tarro de aceitunas como tambor, cañón horizontal
@@ -87,6 +98,15 @@ private:
              {0.15f, 0.80f},
              {0.55f, 0.59f},
              {0.97f, 0.59f}
+         }},
+        // Cuchillo de carnicero: se agarra por el mango y la hoja apunta hacia delante
+        {WeaponType::Knife,
+         WeaponVisualConfig{
+             "src/assets/weapons/cleaver_rest.png",
+             0.6f,
+             {0.18f, 0.35f},
+             {0.42f, 0.33f},
+             {0.97f, 0.33f}
          }}
     };
     Camera2D camera = { 0 }; // scroll lateral
