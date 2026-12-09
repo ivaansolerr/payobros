@@ -167,9 +167,12 @@ void WeaponSystem::RenderPickups(const entt::registry &registry, const Level &le
       });
 }
 
-void WeaponSystem::UpdateMelee(entt::registry &registry, float deltaTime,
+void WeaponSystem::UpdateMelee(entt::registry &registry, entt::entity knife, float deltaTime,
                                Rectangle ownerBounds, float ownerFacingX) {
-  registry.view<Bounds, MeleeAttack>().each([&](Bounds &bounds, MeleeAttack &melee) {
+  if (!registry.valid(knife) || !registry.all_of<Bounds, MeleeAttack>(knife)) return;
+  {
+    Bounds &bounds = registry.get<Bounds>(knife);
+    MeleeAttack &melee = registry.get<MeleeAttack>(knife);
     if (melee.cooldownTimer > 0.0f) melee.cooldownTimer -= deltaTime;
     if (melee.attackTimer > 0.0f) melee.attackTimer -= deltaTime;
 
@@ -185,7 +188,7 @@ void WeaponSystem::UpdateMelee(entt::registry &registry, float deltaTime,
                                           : ownerBounds.x - melee.range;
     const float y = ownerBounds.y + (ownerBounds.height - melee.height) / 2.0f;
     bounds.rect = {x, y, melee.range, melee.height};
-  });
+  }
 }
 
 void WeaponSystem::RenderMelee(const entt::registry &registry) {
@@ -286,7 +289,7 @@ void WeaponSystem::UpdateGuns(entt::registry &registry, float deltaTime) {
   });
 }
 
-float WeaponSystem::KnifeSwingDegrees(const entt::registry &registry)
+float WeaponSystem::KnifeSwingDegrees(const entt::registry &registry, entt::entity knife)
 {
   // En reposo el cuchillo va algo levantado. Al atacar: lo alza, da el tajo hacia
   // abajo y vuelve despacio. Se mide desde el inicio del ataque con el enfriamiento.
@@ -298,8 +301,10 @@ float WeaponSystem::KnifeSwingDegrees(const entt::registry &registry)
   constexpr float RECOVER = 0.20f;   // segundos volviendo a reposo
 
   float angle = REST;
-  registry.view<const MeleeAttack>().each([&](const MeleeAttack &melee) {
-    if (melee.cooldownTimer <= 0.0f) return;
+  if (!registry.valid(knife) || !registry.all_of<MeleeAttack>(knife)) return angle;
+  {
+    const MeleeAttack &melee = registry.get<MeleeAttack>(knife);
+    if (melee.cooldownTimer <= 0.0f) return angle;
     const float elapsed = melee.cooldown - melee.cooldownTimer;
     const auto easeOut = [](float t) { return 1.0f - (1.0f - t) * (1.0f - t); };
     if (elapsed < WIND_UP) {
@@ -311,6 +316,6 @@ float WeaponSystem::KnifeSwingDegrees(const entt::registry &registry)
       const float t = (elapsed - WIND_UP - SLASH) / RECOVER;
       angle = SLASHED + (REST - SLASHED) * easeOut(t);
     }
-  });
+  }
   return angle;
 }
