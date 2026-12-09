@@ -1,3 +1,4 @@
+#include "core/AssetManager.hpp"
 #include "SkinSelectState.hpp"
 #include "core/StateMachine.hpp"
 #include "ui/UiTheme.hpp"
@@ -12,7 +13,7 @@ SkinSelectState::~SkinSelectState()
 {
     for (Texture2D& preview : previews) {
         if (preview.id != 0) {
-            UnloadTexture(preview);
+            AssetManager::release(preview);
         }
     }
 }
@@ -28,10 +29,10 @@ void SkinSelectState::init()
             std::string("src/assets/characters/") + skin.folder + "/" +
             skin.prefix;
         std::string path = folder + "_portrait.png";
-        if (!FileExists(path.c_str())) {
+        if (!AssetManager::instance().exists(path.c_str())) {
             path = folder + "_idle.png";
         }
-        previews[i] = LoadTexture(path.c_str());
+        previews[i] = AssetManager::instance().texture(path.c_str());
         if (previews[i].id == 0) {
             TraceLog(LOG_ERROR, "SKINS: no se pudo cargar la vista previa %s",
                      path.c_str());

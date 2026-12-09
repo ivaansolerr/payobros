@@ -1,3 +1,4 @@
+#include "core/AssetManager.hpp"
 #include "MenuState.hpp"
 #include "PlayState.hpp"
 #include "SkinSelectState.hpp"
@@ -82,10 +83,10 @@ void MenuState::loadSkinIcons()
                                    CHARACTER_SKINS[i].folder + "/" +
                                    CHARACTER_SKINS[i].prefix;
         std::string path = folder + "_portrait.png";
-        if (!FileExists(path.c_str())) {
+        if (!AssetManager::instance().exists(path.c_str())) {
             path = folder + "_idle.png";
         }
-        skinIcons[i] = LoadTexture(path.c_str());
+        skinIcons[i] = AssetManager::instance().texture(path.c_str());
         if (skinIcons[i].id != 0) {
             GenTextureMipmaps(&skinIcons[i]);
             SetTextureFilter(skinIcons[i], TEXTURE_FILTER_TRILINEAR);
@@ -98,7 +99,7 @@ void MenuState::unloadSkinIcons()
 {
     for (Texture2D& icon : skinIcons) {
         if (icon.id != 0) {
-            UnloadTexture(icon);
+            AssetManager::release(icon);
             icon = {};
         }
     }

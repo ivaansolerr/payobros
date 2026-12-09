@@ -1,3 +1,4 @@
+#include "core/AssetManager.hpp"
 #include "PlayState.hpp"
 #include "VictoryState.hpp"
 #include "PauseState.hpp"
@@ -38,19 +39,19 @@ PlayState::~PlayState()
   registry.clear();
   level.unload();
   if (background.id != 0) {
-    UnloadTexture(background);
+    AssetManager::release(background);
   }
   renderSystem.UnloadTextures();
   hudSystem.Unload();
   for (WeaponVisualEntry& entry : weaponVisuals) {
     if (entry.visual.texture.id != 0) {
-      UnloadTexture(entry.visual.texture);
+      AssetManager::release(entry.visual.texture);
     }
   }
   enemySystem.UnloadTextures();
   for (Texture2D* bullet : {&oliveBulletTexture, &peaBulletTexture}) {
     if (bullet->id != 0) {
-      UnloadTexture(*bullet);
+      AssetManager::release(*bullet);
       *bullet = {};
     }
   }
@@ -167,7 +168,7 @@ void PlayState::init() {
   level.createPhysicsBodies(physicsWorld);
   if (background.id == 0) {
     // Todos los niveles son del mundo 1: pared de cocina
-    background = LoadTexture("src/assets/backgrounds/bg_mundo1.png");
+    background = AssetManager::instance().texture("src/assets/backgrounds/bg_mundo1.png");
   }
   // La pared es el propio nivel: se mueve igual que las tiles (se repite si el nivel es más largo)
   backgroundParallax = 1.0f;
@@ -175,7 +176,7 @@ void PlayState::init() {
   hudSystem.Load();
   for (WeaponVisualEntry& entry : weaponVisuals) {
     if (entry.visual.texture.id == 0) {
-      entry.visual.texture = LoadTexture(entry.visual.texturePath);
+      entry.visual.texture = AssetManager::instance().texture(entry.visual.texturePath);
       if (entry.visual.texture.id == 0) {
         TraceLog(LOG_ERROR, "WEAPON: no se pudo cargar %s",
                  entry.visual.texturePath);
@@ -191,7 +192,7 @@ void PlayState::init() {
       {&peaBulletTexture, "src/assets/weapons/pea_bullet.png"}};
   for (const auto& bullet : bulletSprites) {
     if (bullet.texture->id == 0) {
-      *bullet.texture = LoadTexture(bullet.path);
+      *bullet.texture = AssetManager::instance().texture(bullet.path);
       if (bullet.texture->id == 0) {
         TraceLog(LOG_ERROR, "WEAPON: no se pudo cargar %s", bullet.path);
       } else {

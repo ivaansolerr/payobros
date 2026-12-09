@@ -1,5 +1,9 @@
 CXX      ?= g++
+.DEFAULT_GOAL := all
+PREFIX   ?= /usr
+DESTDIR  ?=
 CXXFLAGS := -Wall -Wextra -std=c++17 -O2 -MMD -MP
+ASSET_CPPFLAGS = -DPAYOBROS_ASSET_DIR=\"$(PREFIX)/share/payobros/assets\"
 LIBS     := -Lvendor/lib -lbox2d -lraylib -lGL -lm -lpthread -lrt -lX11
 
 # Por el Box2D
@@ -23,13 +27,10 @@ $(TARGET): $(OBJS)
 
 build/%.o: src/%.cpp
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
+	$(CXX) $(CPPFLAGS) $(ASSET_CPPFLAGS) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
 
 clean:
 	rm -rf build $(TARGET)
-
-PREFIX ?= /usr
-DESTDIR ?=
 
 .PHONY: install
 install: $(TARGET)
