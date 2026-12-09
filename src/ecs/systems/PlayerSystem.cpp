@@ -119,9 +119,12 @@ void PlayerSystem::Update(entt::registry &registry, float deltaTime, const Level
 
         float moveX = (input.dirX * MOVE_SPEED + body.knockbackX) * deltaTime;
         if (body.airSlideVelocityX != 0.0f && !body.grounded) {
-          moveX = input.dirX != 0.0f
-                      ? input.dirX * MOVE_SPEED * deltaTime
-                      : body.airSlideVelocityX * deltaTime;
+          // Salto desde la miel: soltar o pulsar hacia delante conserva el impulso;
+          // pulsar hacia atrás frena a la velocidad normal
+          const bool backwards = input.dirX != 0.0f &&
+                                 (input.dirX > 0.0f) != (body.airSlideVelocityX > 0.0f);
+          moveX = backwards ? input.dirX * MOVE_SPEED * deltaTime
+                            : body.airSlideVelocityX * deltaTime;
           input.facingX = input.dirX != 0.0f
                               ? (input.dirX > 0.0f ? 1.0f : -1.0f)
                               : (body.airSlideVelocityX > 0.0f ? 1.0f : -1.0f);

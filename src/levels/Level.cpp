@@ -267,8 +267,8 @@ bool Level::load(const string& tmxPath, int levelNumber)
         enemySpawns.push_back({3392.0f, 88.0f, 40.0f, 40.0f, EnemyType::Shooter});
         enemySpawns.push_back({3872.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
         enemySpawns.push_back({4320.0f, 216.0f, 40.0f, 40.0f, EnemyType::Shooter});
-        enemySpawns.push_back({5312.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
-        enemySpawns.push_back({5536.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({6048.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({6272.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
     } else if (levelNumber == 3) {
         enemySpawns.push_back({320.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
         enemySpawns.push_back({960.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
@@ -278,20 +278,20 @@ bool Level::load(const string& tmxPath, int levelNumber)
         enemySpawns.push_back({3872.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
         enemySpawns.push_back({4096.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
         enemySpawns.push_back({4896.0f, 88.0f, 40.0f, 40.0f, EnemyType::Shooter});
-        enemySpawns.push_back({5440.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
-        enemySpawns.push_back({5696.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
-        enemySpawns.push_back({6720.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
-        enemySpawns.push_back({6944.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({5920.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({6176.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({7200.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({7424.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
     } else {
         // Nivel 1
         enemySpawns.push_back({416.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
         enemySpawns.push_back({1600.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
         enemySpawns.push_back({1792.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
-        enemySpawns.push_back({2624.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
-        enemySpawns.push_back({3328.0f, 88.0f, 40.0f, 40.0f, EnemyType::Shooter});
-        enemySpawns.push_back({3776.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
-        enemySpawns.push_back({4448.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
-        enemySpawns.push_back({5120.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({3296.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({3808.0f, 88.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({4256.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({4928.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({5600.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
     }
 
     return true;

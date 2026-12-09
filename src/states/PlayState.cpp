@@ -230,14 +230,14 @@ void PlayState::init() {
     addRope(2, {2288.0f, 64.0f}, {2288.0f, 230.0f});
     addRope(3, {3408.0f, 64.0f}, {3408.0f, 260.0f});
     addRope(4, {3600.0f, 64.0f}, {3600.0f, 260.0f});
-    addRope(1, {6480.0f, 96.0f}, {6480.0f, 260.0f});
+    addRope(1, {6960.0f, 96.0f}, {6960.0f, 260.0f});
   } else {
     // Nivel 1: generado con tools/levels_build.py (payobros-assets).
     // Sobre las encimeras el extremo inferior queda en y <= 230 para no
     // engancharse al pasar andando (el centro del jugador va por y = 256).
     addRope(1, {1296.0f, 96.0f}, {1296.0f, 236.0f});
-    addRope(2, {3152.0f, 64.0f}, {3152.0f, 230.0f});
-    addRope(3, {4144.0f, 96.0f}, {4144.0f, 236.0f});
+    addRope(2, {3632.0f, 64.0f}, {3632.0f, 230.0f});
+    addRope(3, {4624.0f, 96.0f}, {4624.0f, 236.0f});
   }
 
   enemiesSpawned = 0;
