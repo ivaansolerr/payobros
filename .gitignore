@@ -1,9 +1,24 @@
+# Compilación y CMake
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+*.o
+*.d
+*.a
+
+# Ejecutables y empaquetados
 game
 game.exe
+MayoBros
+MayoBros.exe
 payobros.exe
-build/
-CMakeLists.txt
-raylib-5.0.zip
-__pycache__
-progress.dat
 *.deb
+
+# Datos locales y temporales
+progress.dat
+raylib-5.0.zip
+__pycache__/
+
