@@ -21,11 +21,17 @@ struct SpawnPoint {
     EnemyType type = EnemyType::Shooter;   // solo lo usan los spawns de enemigos
 };
 
+// Qué arma recarga cada caja de munición
+enum class AmmoType {
+    Olives,  // lanza-olivas (WeaponType::Straight)
+    Peas     // lanza-guisantes (WeaponType::Bouncing)
+};
+
 // Estructura para la caja de munición
 struct AmmoBox {
     Rectangle bounds;
     int gid;         // Para saber qué tile dibujar
-    bool active = true;
+    AmmoType type = AmmoType::Olives;
 };
 
 class Level {
@@ -33,7 +39,7 @@ public:
     Level() = default;
 
     // Carga el mapa desde un archivo .tmx de Tiled. Devuelve false si falla.
-    bool load(const string& tmxPath);
+    bool load(const string& tmxPath, int levelNumber = 1);
     // Libera la textura del tileset y vacía los datos del mapa.
     void unload();
 
@@ -41,6 +47,7 @@ public:
     void clearPhysicsBodies(b2World& world);
 
     void render() const;
+    void renderAmmoBox(Rectangle bounds, AmmoType type, int gid) const;
 
     // Devuelve un puntero a la primera plataforma con la que colisione rect, o nullptr si no colisiona
     const Rectangle* checkCollision(Rectangle rect) const;
@@ -72,6 +79,9 @@ private:
     int tilesetColumns = 1;              // columnas de tiles en la imagen
     vector<int> tiles;              // un GID por casilla (0 = vacía)
     Texture2D tileset = {};
+    // Sprites de las cajas de munición (2x2 tiles). Si no cargan, se usa el tile.
+    Texture2D crateOlives = {};
+    Texture2D cratePeas = {};
 
     SpawnPoint playerSpawn = {};
     vector<SpawnPoint> enemySpawns;

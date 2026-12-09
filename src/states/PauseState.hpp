@@ -16,8 +16,8 @@ public:
   void resume() override {}
 
 private:
-  void drawButton(Rectangle rec, bool hovered, const char *text,
-                  Color baseColor, Color hoverColor);
+  // Botón de mancha de mayonesa; `splat` elige la forma de la mancha
+  void drawButton(Rectangle rec, bool hovered, const char *text, int splat);
 
   Rectangle resumeButton = {};
   Rectangle menuButton = {};

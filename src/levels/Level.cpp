@@ -6,7 +6,10 @@
 using namespace std;
 
 const int SOLID_GID = 1;
-const int AMMO_BOX_GID = 4;
+const int AMMO_BOX_GID = 4;   // tarro de olivas (en Cocina.tsx, la caja de siempre)
+const int PEA_AMMO_GID = 3;   // tarro de guisantes (solo en Mundo1.tsx; en Cocina.tsx
+                              // el gid 3 es sólido y se queda como plataforma)
+const float AMMO_CRATE_SIZE = 48.0f;  // lado de la caja de munición en píxeles de mundo
 
 static string getAttr(const string& xml, const string& name, size_t tagStart)
 {
@@ -84,7 +87,7 @@ static bool readTextFile(const string& path, string& out)
     return true;
 }
 
-bool Level::load(const string& tmxPath)
+bool Level::load(const string& tmxPath, int levelNumber)
 {
     unload();
 
@@ -145,6 +148,9 @@ bool Level::load(const string& tmxPath)
         return false;
     }
 
+    crateOlives = LoadTexture((folder + "/ammo/crate_olives.png").c_str());
+    cratePeas = LoadTexture((folder + "/ammo/crate_peas.png").c_str());
+
     TraceLog(LOG_INFO, "LEVEL: Tileset %s: %d columnas, imagen %s",
              tsxFile.c_str(), tilesetColumns, imageFile.c_str());
 
@@ -180,11 +186,14 @@ bool Level::load(const string& tmxPath)
             });
         }
         // Si es caja de munición
-        else if (gid == AMMO_BOX_GID) {
+        else if (gid == AMMO_BOX_GID || gid == PEA_AMMO_GID) {
+            // La caja mide AMMO_CRATE_SIZE: centrada en su tile y apoyada en el mismo suelo
             ammoBoxes.push_back({
-                { posX, posY, static_cast<float>(tileWidth), static_cast<float>(tileHeight) },
+                { posX + (tileWidth - AMMO_CRATE_SIZE) * 0.5f,
+                  posY + tileHeight - AMMO_CRATE_SIZE,
+                  AMMO_CRATE_SIZE, AMMO_CRATE_SIZE },
                 gid,
-                true
+                gid == PEA_AMMO_GID ? AmmoType::Peas : AmmoType::Olives
             });
             // Ocultamos de tiles[] para que el render normal de terreno no lo pinte doble
             tiles[i] = 0; 
@@ -193,16 +202,42 @@ bool Level::load(const string& tmxPath)
 
     TraceLog(LOG_INFO, "LEVEL: %d plataformas creadas", static_cast<int>(platforms.size()));
 
-    const float groundY = 14.0f * tileHeight;
-
     const float playerWidth = static_cast<float>(tileWidth);
     const float playerHeight = static_cast<float>(tileHeight * 2);
-    playerSpawn = {30.0f, groundY - playerHeight, playerWidth, playerHeight};
+    const float spawnX = 30.0f;
+
+    // El jugador aparece sobre la plataforma más alta bajo x = spawnX
+    // (si no hay ninguna, a la altura de siempre: fila 14)
+    float groundY = 14.0f * tileHeight;
+    bool foundGround = false;
+    for (const Rectangle& p : platforms) {
+        if (p.x < spawnX + playerWidth && p.x + p.width > spawnX &&
+            (!foundGround || p.y < groundY)) {
+            groundY = p.y;
+            foundGround = true;
+        }
+    }
+    playerSpawn = {spawnX, groundY - playerHeight, playerWidth, playerHeight};
 
     enemySpawns.clear();
 
-    enemySpawns.push_back({1000.0f, 440.0f, 40.0f, 40.0f, EnemyType::Melee});
-    enemySpawns.push_back({2800.0f, 440.0f, 40.0f, 40.0f, EnemyType::Shooter});
+    if (levelNumber == 2) {
+        enemySpawns.push_back({600.0f, 440.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({1350.0f, 440.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({2100.0f, 376.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({2750.0f, 440.0f, 40.0f, 40.0f, EnemyType::Shooter});
+    } else if (levelNumber == 3) {
+        enemySpawns.push_back({750.0f, 440.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({1380.0f, 376.0f, 40.0f, 40.0f, EnemyType::Shooter});
+        enemySpawns.push_back({1650.0f, 440.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({2650.0f, 440.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({2900.0f, 440.0f, 40.0f, 40.0f, EnemyType::Shooter});
+    } else {
+        // Mundo 1: encimeras con la parte de arriba en y = 288
+        enemySpawns.push_back({800.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({2900.0f, 248.0f, 40.0f, 40.0f, EnemyType::Melee});
+        enemySpawns.push_back({3900.0f, 248.0f, 40.0f, 40.0f, EnemyType::Shooter});
+    }
 
     return true;
 }
@@ -212,6 +247,14 @@ void Level::unload()
     if (tileset.id != 0) {
         UnloadTexture(tileset);
         tileset = {};
+    }
+    if (crateOlives.id != 0) {
+        UnloadTexture(crateOlives);
+        crateOlives = {};
+    }
+    if (cratePeas.id != 0) {
+        UnloadTexture(cratePeas);
+        cratePeas = {};
     }
     tiles.clear();
     platforms.clear();
@@ -279,24 +322,37 @@ void Level::render() const
         DrawTextureRec(tileset, src, pos, WHITE);
     }
 
-    // 2. Dibujar cajas de munición que sigan activas
-    for (const auto& box : ammoBoxes) {
-        if (!box.active) continue;
+}
 
-        const int id = box.gid - firstGid;
-        const int tileColumn = id % tilesetColumns;
-        const int tileRow = id / tilesetColumns;
-
-        const Rectangle src = {
-            static_cast<float>(tileColumn * tileWidth),
-            static_cast<float>(tileRow * tileHeight),
-            static_cast<float>(tileWidth),
-            static_cast<float>(tileHeight)
+void Level::renderAmmoBox(Rectangle bounds, AmmoType type, int gid) const
+{
+    const Texture2D& crate = type == AmmoType::Peas ? cratePeas : crateOlives;
+    if (crate.id != 0) {
+        const Rectangle crateSrc = {
+            0.0f, 0.0f,
+            static_cast<float>(crate.width), static_cast<float>(crate.height)
         };
-        const Vector2 pos = { box.bounds.x, box.bounds.y };
-
-        DrawTextureRec(tileset, src, pos, WHITE);
+        DrawTexturePro(crate, crateSrc, bounds, {0.0f, 0.0f}, 0.0f, WHITE);
+        return;
     }
+
+    // Sin sprite: se dibuja el tile en la esquina inferior de la zona de recogida
+    const int id = gid - firstGid;
+    const int tileColumn = id % tilesetColumns;
+    const int tileRow = id / tilesetColumns;
+
+    const Rectangle src = {
+        static_cast<float>(tileColumn * tileWidth),
+        static_cast<float>(tileRow * tileHeight),
+        static_cast<float>(tileWidth),
+        static_cast<float>(tileHeight)
+    };
+    const Vector2 pos = {
+        bounds.x + (bounds.width - tileWidth) * 0.5f,
+        bounds.y + bounds.height - tileHeight
+    };
+
+    DrawTextureRec(tileset, src, pos, WHITE);
 }
 
 float Level::getPlatformY(Rectangle rect) const
