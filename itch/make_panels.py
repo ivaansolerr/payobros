@@ -72,34 +72,37 @@ def keys(c, x, y, labels, sep="/"):
     return x
 
 # ======================= CONTROLES =======================
-W, H = 900, 760
+W, H = 900, 830
 c = sheet(W, H); title(c, "CONTROLES")
-def head(x, y, s): c.text((x, y), s, 19, RED)
-cx = [44, 330, 610]
+def head(x, y, s, col=RED): c.text((x, y), s, 19, col)
+cx = [44, 300, 610]
 y0 = 142
-for x, s in zip(cx, ["ACCIÓN", "UN JUGADOR", "JUGADOR 2 (COOP)"]): head(x, y0, s)
-c.d.line([(40 * SS, (y0 + 34) * SS), ((W - 50) * SS, (y0 + 34) * SS)], fill=EDGE + (255,), width=3 * SS)
-rows = [("Moverse", ["A", "D"], ["←", "→"]), ("Saltar", ["Espacio"], ["↑"]), ("Trepar cuerdas", ["W", "S"], ["↑", "↓"])]
+head(cx[0], y0, "ACCIÓN"); head(cx[1], y0, "JUGADOR 1 (ROJO)"); head(cx[2], y0, "JUGADOR 2 (AZUL)", BLUE)
+def hline(y): c.d.line([(40 * SS, y * SS), ((W - 50) * SS, y * SS)], fill=EDGE + (255,), width=3 * SS)
+hline(y0 + 34)
+rows = [("Moverse", ["A", "D"], ["←", "→"], "/"),
+        ("Saltar", ["Espacio"], ["↑"], "/"),
+        ("Trepar", ["W", "S"], ["Shift der.", "↓"], "/"),
+        ("Disparar / atacar", ["Clic izq.", "E"], ["."], "o"),
+        ("Recargar", ["R"], [","], "/"),
+        ("Cambiar de arma", ["1", "2"], ["9", "0"], " ")]
 y = y0 + 52
-for name, p1, p2 in rows:
-    c.text((cx[0], y + 20), name, 24, INK, "lm"); keys(c, cx[1], y, p1); keys(c, cx[2], y, p2); y += 64
-y += 6
-c.d.line([(40 * SS, y * SS), ((W - 50) * SS, y * SS)], fill=EDGE + (255,), width=3 * SS); y += 18
-c.text((cx[0], y), "SOLO JUGADOR 1: ARMAS", 19, RED); y += 38
-for name, ks, note in [("Atacar / disparar", ["Clic izq."], "apunta con el ratón"),
-                        ("Cambiar de arma", ["1", "2", "3"], "Recta · Rebotadora · Cuchillo"),
-                        ("Recargar", ["R"], "solo armas de fuego")]:
-    c.text((cx[0], y + 20), name, 24, INK, "lm"); e = keys(c, cx[1], y, ks, " "); c.text((e + 16, y + 20), note, 19, (110, 90, 60), "lm"); y += 60
-y += 6
-c.d.line([(40 * SS, y * SS), ((W - 50) * SS, y * SS)], fill=EDGE + (255,), width=3 * SS); y += 18
-c.text((cx[0], y + 20), "Pausa", 24, INK, "lm"); keycap(c, cx[1], y, "Esc")
-c.text((cx[2], y + 20), "Menú", 24, INK, "lm"); keycap(c, cx[2] + 90, y, "M")
+for name, p1, p2, sep in rows:
+    c.text((cx[0], y + 20), name, 24, INK, "lm"); keys(c, cx[1], y, p1, sep); keys(c, cx[2], y, p2, sep); y += 64
+y += 4; hline(y); y += 18
+c.text((cx[0], y + 18), "En solitario:", 21, RED, "lm")
+e = keys(c, cx[1] - 90, y - 2, ["1", "2", "3"], " "); c.text((e + 14, y + 18), "Recta · Rebotadora · Cuchillo", 20, INK, "lm"); y += 56
+c.text((cx[0], y + 12), "Con 2 jugadores: J1 lleva Recta y Cuchillo, J2 lleva Rebotadora y Cuchillo.", 19, (110, 90, 60), "lm"); y += 34
+c.text((cx[0], y + 12), "El arma dispara hacia donde mira el personaje.", 19, (110, 90, 60), "lm"); y += 38
+hline(y); y += 18
+c.text((cx[0], y + 20), "Pausa", 24, INK, "lm"); keycap(c, cx[1] - 90, y, "Esc")
+c.text((cx[1] + 60, y + 20), "Volver al menú", 24, INK, "lm"); keycap(c, cx[2] + 40, y, "M")
 c.done("panel_controles")
 
 # ======================= ARSENAL =======================
-W, H = 900, 570
+W, H = 900, 640
 c = sheet(W, H); title(c, "ARSENAL")
-cards = [("1", "RECTA", "lanza-olivas", "Dispara una oliva en línea recta hacia el ratón.", "weapons/olive_blaster", "ammo/crate_olives", "aceitunas"),
+cards = [("1", "RECTA", "lanza-olivas", "Dispara una oliva en línea recta hacia donde mira el personaje.", "weapons/olive_blaster", "ammo/crate_olives", "aceitunas"),
          ("2", "REBOTADORA", "lanza-guisantes", "Los guisantes botan hasta 6 veces por suelo y paredes.", "weapons/pea_blaster", "ammo/crate_peas", "guisantes"),
          ("3", "CUCHILLO", "cuerpo a cuerpo", "No gasta munición ni se recarga. Para el cuerpo a cuerpo.", "weapons/cleaver_rest", None, "")]
 cw, gap, x0, y0 = 262, 14, 36, 130
@@ -121,6 +124,7 @@ for i, (k, name, sub, desc, spr, crate, cname) in enumerate(cards):
     c.text((x + cw / 2, ly), line, 17, INK, "mm")
     if crate:
         ci = load(f"src/assets/{crate}.png"); c.paste(ci, (x + 38, y0 + 345), (46, 46)); c.text((x + 96, y0 + 368), "Recarga: " + cname, 16, (110, 90, 60), "lm")
+c.text((W / 2, y0 + 440), "1 jugador: las tres armas  ·  2 jugadores: J1: Recta y Cuchillo, J2: Rebotadora y Cuchillo", 18, (110, 90, 60), "mm")
 c.done("panel_arsenal")
 
 # ======================= ENEMIGOS =======================
