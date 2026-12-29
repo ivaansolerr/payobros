@@ -213,8 +213,10 @@ WeaponRenderData getWeaponRenderData(const entt::registry &registry, entt::entit
 
   Rectangle weaponSource = {0.0f, 0.0f, static_cast<float>(weaponTexture.width),
                             static_cast<float>(weaponTexture.height)};
+  // Reflejo horizontal: basta con el ancho negativo (x sin tocar). Desplazar x
+  // al borde deja la coordenada de textura fuera de [0,1], y en WebGL (sin
+  // REPEAT para texturas NPOT) el sprite desaparecería.
   if (facingDirectionX < 0.0f) {
-    weaponSource.x = static_cast<float>(weaponTexture.width);
     weaponSource.width = -weaponSource.width;
   }
 
@@ -228,7 +230,6 @@ WeaponRenderData getWeaponRenderData(const entt::registry &registry, entt::entit
                        characterDestination.y + handSource.y * characterScale,
                        handSource.width * characterScale, handSource.height * characterScale};
     if (facingDirectionX < 0.0f) {
-      handSource.x += handSource.width;
       handSource.width = -handSource.width;
     }
   }
@@ -401,8 +402,7 @@ void PlayerRenderSystem::Render(const entt::registry &registry, entt::entity pla
     Rectangle source = {0.0f, 0.0f, static_cast<float>(texture.width),
                         static_cast<float>(texture.height)};
     if (facingDirectionX < 0.0f && !climbing) {
-      source.x = static_cast<float>(texture.width);
-      source.width = -source.width;
+      source.width = -source.width;  // reflejo: x sin tocar (ver nota en el arma)
     }
 
     const Rectangle destination = {bounds.x + (bounds.width - drawWidth) / 2.0f,

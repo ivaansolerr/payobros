@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(game VERSION 1.0.0 LANGUAGES C CXX)
+project(mayobros VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,12 +10,15 @@ if("${CMAKE_BINARY_DIR}" STREQUAL "${CMAKE_SOURCE_DIR}/build")
     message(FATAL_ERROR "Usa una carpeta distinta para CMake, por ejemplo: cmake -S . -B build-cmake")
 endif()
 
-# Colocar el ejecutable 'game' (o 'game.exe') en la raíz del proyecto
+# Colocar el ejecutable 'mayobros' (o 'mayobros.exe') en la raíz del proyecto
 # tanto en generadores de una configuración (Make/Ninja) como multiconfiguración (Visual Studio)
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
-foreach(CONFIG_TYPE DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
-    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${CONFIG_TYPE} "${CMAKE_CURRENT_SOURCE_DIR}")
-endforeach()
+# (En la build web, Emscripten deja los archivos en el directorio de build)
+if(NOT EMSCRIPTEN)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    foreach(CONFIG_TYPE DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
+        set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${CONFIG_TYPE} "${CMAKE_CURRENT_SOURCE_DIR}")
+    endforeach()
+endif()
 
 include(FetchContent)
 
@@ -41,7 +44,8 @@ endif()
 set(VENDOR_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/vendor/include")
 set(VENDOR_BOX2D_LIB   "${CMAKE_CURRENT_SOURCE_DIR}/vendor/lib/libbox2d.a")
 
-if(UNIX AND NOT APPLE AND EXISTS "${VENDOR_BOX2D_LIB}")
+# (Emscripten también define UNIX, pero ese .a es x86: la build web compila Box2D)
+if(UNIX AND NOT APPLE AND NOT EMSCRIPTEN AND EXISTS "${VENDOR_BOX2D_LIB}")
     # En Linux usamos el libbox2d.a precompilado en vendor/lib
     add_library(vendor_box2d STATIC IMPORTED)
     set_target_properties(vendor_box2d PROPERTIES
@@ -75,10 +79,10 @@ endif()
 # ==============================================================================
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 
-add_executable(game ${SOURCES})
+add_executable(mayobros ${SOURCES})
 
 # vendor/include va primero para garantizar la versión exacta de EnTT y Box2D
-target_include_directories(game PRIVATE
+target_include_directories(mayobros PRIVATE
     "${VENDOR_INCLUDE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/core"
@@ -91,40 +95,57 @@ target_include_directories(game PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src/states"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ui"
 )
-target_compile_definitions(game PRIVATE
-    PAYOBROS_ASSET_DIR=\"${CMAKE_INSTALL_PREFIX}/share/payobros/assets\"
+target_compile_definitions(mayobros PRIVATE
+    MAYOBROS_ASSET_DIR=\"${CMAKE_INSTALL_PREFIX}/share/mayobros/assets\"
 )
 
 # Flags de compilación según compilador (MSVC vs GCC/Clang)
 if(MSVC)
-    target_compile_options(game PRIVATE /W4 /utf-8)
+    target_compile_options(mayobros PRIVATE /W4 /utf-8)
 else()
-    target_compile_options(game PRIVATE -Wall -Wextra -O2)
+    target_compile_options(mayobros PRIVATE -Wall -Wextra -O2)
 endif()
 
 # ==============================================================================
 # 4. Enlazado multiplataforma
 # ==============================================================================
-target_link_libraries(game PRIVATE raylib ${BOX2D_TARGET})
+target_link_libraries(mayobros PRIVATE raylib ${BOX2D_TARGET})
 
-if(WIN32)
+if(EMSCRIPTEN)
+    # Build web (HTML5/WebAssembly). Los assets se empaquetan en el .data
+    # con la misma ruta relativa que usa el juego: src/assets/...
+    set(CMAKE_EXECUTABLE_SUFFIX ".html")
+    set_target_properties(game PROPERTIES OUTPUT_NAME "index")
+    target_link_options(game PRIVATE
+        -sUSE_GLFW=3
+        -sASYNCIFY                  # permite mantener el while() de main.cpp
+        -sASYNCIFY_STACK_SIZE=65536
+        -sALLOW_MEMORY_GROWTH=1
+        -sINITIAL_MEMORY=134217728
+        -sSTACK_SIZE=1048576
+        -sFORCE_FILESYSTEM=1
+        -lidbfs.js                   # guardado persistente (IndexedDB)
+        -sEXIT_RUNTIME=0
+        "--preload-file=${CMAKE_CURRENT_SOURCE_DIR}/src/assets@/src/assets"
+        "--shell-file=${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html")
+elseif(WIN32)
     target_link_libraries(game PRIVATE opengl32 gdi32 winmm)
     if(MINGW)
         # Evita errores de DLLs faltantes (libstdc++-6.dll, libgcc_s_seh-1.dll) en Windows
-        target_link_options(game PRIVATE -static-libgcc -static-libstdc++)
+        target_link_options(mayobros PRIVATE -static-libgcc -static-libstdc++)
     endif()
 elseif(APPLE)
-    target_link_libraries(game PRIVATE
+    target_link_libraries(mayobros PRIVATE
         "-framework IOKit"
         "-framework Cocoa"
         "-framework OpenGL"
     )
 elseif(UNIX)
-    target_link_libraries(game PRIVATE GL m pthread dl rt X11)
+    target_link_libraries(mayobros PRIVATE GL m pthread dl rt X11)
 endif()
 
 # ==============================================================================
 # 5. Instalación (equivalente a make install)
 # ==============================================================================
-install(TARGETS game RUNTIME DESTINATION bin RENAME payobros)
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/src/assets" DESTINATION share/payobros)
+install(TARGETS mayobros RUNTIME DESTINATION bin)
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/src/assets" DESTINATION share/mayobros)
